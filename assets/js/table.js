@@ -1385,12 +1385,13 @@ function main() {
   // the dappled light: full on the first screen, gone once you're into the content
   // ?dap=0..1 holds the light at that strength (for checking the colours)
   const dapForce = (/[?&]dap=([\d.]+)/.exec(location.search) || [])[1];
-  // The light plays on the first screen and comes back with the whole scene
-  // at the end of the page (end: how far the camera has walked to it, 0..1).
-  function dappleFor(scroll, vh, end) {
+  // The light stays full while the first screen's words are read, fades only as
+  // the camera leaves the whole table for the first project (hero: 1 until that
+  // walk begins), and comes back with the whole scene at the end of the page
+  // (end: how far the camera has walked to it, 0..1).
+  function dappleFor(hero, end) {
     if (dapForce != null) return +dapForce;
-    const t = Math.min(1, Math.max(0, scroll / (vh * 0.85)));
-    return Math.max(1 - t * t * (3 - 2 * t), end || 0);
+    return Math.max(hero, end || 0);
   }
   function setDap(v) { dap.uDap.value = v; }
   const t0 = performance.now();
@@ -1663,7 +1664,7 @@ function main() {
     if (settlePrints(dt, VIEWS[activeView] && VIEWS[activeView].read ? activeView : '')) moving = true;
     // the light keeps moving while it's on the table
     // (narrow, first screen: the light holds still while its still is shown)
-    const dv = dappleFor(heroRide ? 0 : scrollY, innerHeight, endWeight);
+    const dv = dappleFor(heroRide ? 1 : heroWeight, endWeight);
     if (Math.abs(dv - dap.uDap.value) > 1e-3) moving = true;
     setDap(dv);
     const alive = !reduce && dv > 0.002;
