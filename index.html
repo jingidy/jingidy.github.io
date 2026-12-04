@@ -16,7 +16,8 @@
 <link rel="preload" href="assets/fonts/instrument-serif/InstrumentSerif-Regular.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/css/site.css">
-<script>document.documentElement.classList.add('js');</script>
+<!-- (gl-wait: until table.js has run, which is before DOMContentLoaded, the page doesn't yet know whether the painting will draw; see site.css) -->
+<script>(function (r) { r.classList.add('js', 'gl-wait'); document.addEventListener('DOMContentLoaded', function () { r.classList.remove('gl-wait'); }); })(document.documentElement);</script>
 <script src="assets/js/paint.js" defer></script>
 <script src="assets/js/site.js" defer></script>
 <script type="module" src="assets/js/table.js"></script>
@@ -133,7 +134,6 @@
       <div><dt>products (bot, app and dashboard)</dt><dd>3</dd></div>
     </dl>
     <p>A teen chats about what they enjoy and gets careers, schools and activities to explore. Jing built a Discord bot, a mobile app and a counselor dashboard. The phone is playing a recording of the app.</p>
-    <p class="muted">MindPals has since wound down.</p>
     <!-- gallery:mindpals (from content/gallery.json) -->
     <button type="button" class="link piece__shots" data-shots-open hidden>See 3 images <span aria-hidden="true">→</span></button>
     <ol class="shots" data-shots hidden>

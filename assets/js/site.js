@@ -153,7 +153,7 @@
   vw.className = 'viewer'; vw.hidden = true;
   vw.setAttribute('role', 'dialog'); vw.setAttribute('aria-modal', 'true'); vw.setAttribute('aria-labelledby', 'viewer-t');
   vw.innerHTML =
-    '<div class="viewer__main">' +
+    '<div class="viewer__main"><div class="viewer__open">' +
       '<div class="viewer__stage"><div class="viewer__print"></div></div>' +
       '<div class="viewer__bar">' +
         '<p class="viewer__cap" aria-hidden="true"></p>' +
@@ -167,7 +167,7 @@
         '<div class="viewer__desc" id="viewer-desc"></div>' +
         '<button type="button" class="link viewer__more" aria-expanded="false" aria-controls="viewer-desc">More</button>' +
       '</div>' +
-    '</div>' +
+    '</div></div>' +
     '<div class="viewer__map">' +
       '<div class="viewer__head">' +
         '<h2 class="viewer__t" id="viewer-t"><span></span><span class="vh"> images</span></h2>' +
@@ -182,10 +182,13 @@
       vPrev = vw.querySelector('.viewer__prev'), vNext = vw.querySelector('.viewer__next'), vClose = vw.querySelector('.vclose'),
       vStage = vw.querySelector('.viewer__stage'), vMain = vw.querySelector('.viewer__main'), vMap = vw.querySelector('.viewer__map'),
       vSecs = vw.querySelector('.viewer__secs'), vLive = vw.querySelector('[aria-live]'), vCap = vw.querySelector('.viewer__cap'),
-      vDesc = vw.querySelector('.viewer__desc'), vMore = vw.querySelector('.viewer__more');
+      vDesc = vw.querySelector('.viewer__desc'), vMore = vw.querySelector('.viewer__more'),
+      vBar = vw.querySelector('.viewer__bar'), vAbout = vw.querySelector('.viewer__about'), vOpen = vw.querySelector('.viewer__open'),
+      vHead = vw.querySelector('.viewer__head'), vStep = vw.querySelector('.viewer__step');
+  var descTall = 0;   // the project's longest description, as it reads on a wide screen
   var cur = null, at = 0, back = null, hideT = 0, rows = [], secEls = [], descFor = null;
   var behind = [document.querySelector('.skip'), document.querySelector('.top'), document.querySelector('main')].filter(Boolean);
-  var narrow = matchMedia('(max-width: 899px)');
+  var narrow = matchMedia('(max-width: 899px)'), phone = matchMedia('(max-width: 599px)');
   var esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
 
   // the viewer's own washes for its controls on glass, painted once (a plain flat colour until then)
@@ -221,13 +224,34 @@
     if (!cur) return;
     var it = cur.items[at], cs = getComputedStyle(vStage), n = it.imgs.length, gap = parseFloat(getComputedStyle(vPrint).columnGap) || 0;
     var sw = vStage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - gap * (n - 1);
-    var sh = vStage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    var pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    /* The stage keeps one height for the whole project, so the name, "N of M"
+       and the arrows under it never move as you step, and every picture is
+       as large as fits in it. On a wide screen it's the room the line under
+       it and the project's longest description leave (never under 55% of the
+       window: past that, the column scrolls as one); on tablets, the stage's
+       own height in the stylesheet. */
+    var sh;
+    if (!narrow.matches) {
+      var ms = getComputedStyle(vMain);
+      var room = vMain.clientHeight - parseFloat(ms.paddingTop) - parseFloat(ms.paddingBottom) - vBar.offsetHeight
+        - parseFloat(getComputedStyle(vAbout).paddingTop) - descTall;
+      var h = Math.floor(Math.max(room, innerHeight * 0.55));
+      vStage.style.height = h + 'px';
+      sh = h - pad;
+    } else if (phone.matches) { vStage.style.height = ''; sh = innerHeight * 0.7; }   // phones: the picture's own height, the column's width
+    else { vStage.style.height = ''; sh = vStage.clientHeight - pad; }
     var figs = vPrint.children, labH = labHeight();
     var ar = it.imgs.reduce(function (s, m) { return s + m.w / m.h; }, 0);
     var tall = ar < 0.42;
     vStage.classList.toggle('is-scroll', tall);
     var H = Math.min(sh - labH, sw / ar), W = Math.min(sw / n, 620);
-    it.imgs.forEach(function (m) { var d = dens(m.src); H = Math.min(H, m.h / d * 1.25); W = Math.min(W, m.w / d * 1.25); });
+    // a wide screen: every picture the stage's full height, its foot on its
+    // name; one too wide for the column at that height fits the width instead,
+    // in the middle of the stage. Elsewhere, never much past its own size
+    var byH = !narrow.matches && !tall;
+    vStage.classList.toggle('is-wide', byH && sw / ar < sh - labH);
+    if (!byH) it.imgs.forEach(function (m) { var d = dens(m.src); H = Math.min(H, m.h / d * 1.25); W = Math.min(W, m.w / d * 1.25); });
     var cols = [];
     it.imgs.forEach(function (m, k) {
       var f = figs[k]; if (!f) return;
@@ -320,6 +344,7 @@
     var keep = !reset && narrow.matches && vDesc.classList.contains('is-open');
     if (keep) vDesc.style.minHeight = Math.ceil(vDesc.getBoundingClientRect().height) + 'px';
     vDesc.innerHTML = (sec && sec.text.length ? sec.text : []).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('');
+    vAbout.scrollTop = 0;
     if (keep) checkMore(); else setMore(false);
   }
   vMore.addEventListener('click', function () { setMore(vMore.getAttribute('aria-expanded') !== 'true'); });
@@ -400,10 +425,33 @@
     else if (k === 'ArrowDown') { e.preventDefault(); zPan.scrollTop += d; }
   });
 
+  /* Phones: "N of M" and the arrows go up into the bar with the name and
+     Close, which stays at the top as the sheet scrolls. The picture showing,
+     its name and the description open right under its own section's prints,
+     in one column that scrolls. Stepping into another section moves them
+     there; the section stays where it was on the screen, then glides up to
+     just under the bar. */
+  function place(how) {
+    if (phone.matches) { if (vStep.parentNode !== vHead) vHead.insertBefore(vStep, vClose); }
+    else if (vStep.parentNode !== vBar) vBar.appendChild(vStep);
+    var home = vMain;
+    if (phone.matches && cur && secEls.length) {
+      var sec = cur.items[at].sec;
+      home = secEls.filter(function (el) { return el._sec === sec; })[0] || secEls[0];
+    }
+    if (vOpen.parentNode === home) return;
+    var y0 = home.getBoundingClientRect().top;
+    home.appendChild(vOpen);
+    if (home === vMain || !how || (how === 'auto' && home === secEls[0])) return;
+    vw.scrollTop += home.getBoundingClientRect().top - y0;
+    vw.scrollTo({ top: vw.scrollTop + home.getBoundingClientRect().top - vHead.offsetHeight,
+      behavior: how === 'smooth' && !still0.matches ? 'smooth' : 'auto' });
+  }
   function show(i, dir) {
     var list = cur.items, n = list.length;
     at = (i + n) % n;
     var it = list[at];
+    place(dir ? 'smooth' : 'auto');
     if (dir && !still0.matches) { vPrint.style.setProperty('--dir', dir); vPrint.classList.add('is-in'); }
     vPrint.classList.toggle('is-pair', it.imgs.length > 1);
     vPrint.textContent = '';
@@ -440,6 +488,7 @@
     rows.forEach(function (b, k) {
       var on = k === at;
       b.classList.toggle('is-on', on);
+      if (on && b._water) b._water.dry();
       if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
       b.tabIndex = on ? 0 : -1;
     });
@@ -453,6 +502,7 @@
   // an image's small copy for the map (assets/img/view/thumb/, about twice its largest size there)
   function thumbOf(src) { return src.replace('assets/img/view/', 'assets/img/view/thumb/').replace(/@\dx(?=\.\w+$)/, ''); }
   function build(s) {
+    vMain.appendChild(vOpen);
     vSecs.textContent = ''; rows = []; secEls = []; descFor = undefined;
     var sec, row = null;
     s.items.forEach(function (it, k) {
@@ -502,7 +552,12 @@
     var tallest = 0, keep = vCap.innerHTML;
     cur.items.forEach(function (it) { vCap.innerHTML = capHtml(it); tallest = Math.max(tallest, Math.ceil(vCap.getBoundingClientRect().height)); });
     vCap.innerHTML = keep;
-    vCap.style.minHeight = tallest + 'px';
+    vCap.style.minHeight = phone.matches ? '' : tallest + 'px';   // (phones: the arrows are up top, so nothing under it needs to stay put)
+    descTall = 0;
+    if (!narrow.matches) cur.items.forEach(function (it) {
+      vDesc.innerHTML = (it.sec && it.sec.text.length ? it.sec.text : []).map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('');
+      descTall = Math.max(descTall, Math.ceil(vDesc.getBoundingClientRect().height));
+    });
     var d = descFor; descFor = undefined; showDesc(d, true);
   }
   var Viewer = window.Viewer = {
@@ -540,7 +595,7 @@
       behind.forEach(function (el) { el.inert = false; });
       document.documentElement.classList.remove('is-viewing');
       vw.classList.remove('is-open');
-      hideT = setTimeout(function () { vw.hidden = true; vPrint.textContent = ''; vSecs.textContent = ''; rows = []; secEls = []; }, still0.matches ? 0 : 300);
+      hideT = setTimeout(function () { vw.hidden = true; vMain.appendChild(vOpen); vPrint.textContent = ''; vSecs.textContent = ''; rows = []; secEls = []; }, still0.matches ? 0 : 300);
       if (back && back.focus) back.focus({ preventScroll: true });
       window.dispatchEvent(new Event('viewer:close'));
       Cue.again();
@@ -553,7 +608,7 @@
   vNext.addEventListener('click', function () { show(at + 1, 1); });
   vClose.addEventListener('click', Viewer.close);
   var rzT = 0;
-  addEventListener('resize', function () { if (!cur) return; fit(); clearTimeout(rzT); rzT = setTimeout(function () { layout(); fit(); }, 120); });
+  addEventListener('resize', function () { if (!cur) return; place(); fit(); clearTimeout(rzT); rzT = setTimeout(function () { layout(); fit(); }, 120); });
   vw.addEventListener('keydown', function (e) {
     var inMap = vSecs.contains(e.target);
     if (e.key === 'Escape') { e.preventDefault(); Viewer.close(); }
@@ -566,7 +621,7 @@
       var zs = Array.prototype.slice.call(vPrint.querySelectorAll('.vplay, .vzoomin:not([hidden])'));
       var f = (narrow.matches ? [vClose].concat(zs, [vPrev, vNext, vMore, rows[at]])
                               : [vClose, rows[at]].concat(zs, [vPrev, vNext, vMore]))
-        .filter(function (b) { return b && !b.disabled && !b.classList.contains('is-off'); });
+        .filter(function (b) { return b && !b.disabled && !b.classList.contains('is-off') && b.offsetParent; });
       var i = f.indexOf(document.activeElement);
       e.preventDefault();
       f[(i + (e.shiftKey ? -1 : 1) + f.length) % f.length].focus();
@@ -854,7 +909,7 @@
       }
       if (w < 4 || h < 4) return null;
       if (fx && fx.key === w + 'x' + h) return fx;
-      fx = P.floodHover(w, h, { col: col, seed: seed, margin: margin, radius: h * 0.42, water: o.water, inner: inner, spill: o.spill, wob: o.wob, dur: o.dur });
+      fx = P.floodHover(w, h, { col: col, seed: seed, margin: margin, radius: h * 0.42, water: o.water, inner: inner, spill: o.spill, wob: o.wob, tide: o.tide, dur: o.dur });
       fx.key = w + 'x' + h;
       box.textContent = ''; box.appendChild(fx.canvas);
       return fx;
@@ -865,7 +920,8 @@
       if (t < fx.dur + 0.05 && host.classList.contains('is-wet')) raf = requestAnimationFrame(play);
     }
     function wet(x, y) {
-      if (el.disabled || !make() || host.classList.contains('is-wet')) return;
+      // (the print showing already has its pink ink edge: no water over it)
+      if (el.disabled || el.classList.contains('is-on') || !make() || host.classList.contains('is-wet')) return;
       ox = x; oy = y;   // (in the wash's own box)
       host.classList.add('is-wet');
       cancelAnimationFrame(raf); clearTimeout(el._dry);
@@ -917,7 +973,10 @@
     // until the painting is ready)
     { sel: '.on-table a', host: function (a) { return matchMedia('(min-width: 900px)').matches ? null : a; }, spill: [10, 7], wob: 3 },
     { sel: '.vclose:not(.vzoom__x)', spill: [8, 6] },
-    { sel: '.recs__nav button, .vround:not(.vplay):not(.vzoomin)', spill: [4, 4], inset: 6, drop: true, wob: 2 },
+    { sel: '.recs__nav button', spill: [4, 4], inset: 6, drop: true, wob: 2 },
+    // (the viewer's arrows have their own ink ring: the drop stays inside it,
+    // with no tide line, so pointing at one never draws a second ring)
+    { sel: '.vround:not(.vplay):not(.vzoomin)', spill: [4, 4], inset: 6, drop: true, wob: 2, tide: false },
     // (a print in a row that scrolls sideways, on a phone: a smaller pool, round
     // its picture, whose canvas stays inside the row, so the row never gets
     // room to scroll up and down or past its ends; pad: its room, [x, y] px)
@@ -933,7 +992,7 @@
     if (row && getComputedStyle(row).overflowX === 'auto') w = Object.assign({}, w, w.inRow);
     var host = !w.host ? el : typeof w.host === 'function' ? w.host(el) : el.querySelector(w.host);
     el._water = host ? wetter(el, host, 'water', WATER, seedOf(nWet++, 17), 0,
-      { water: true, padX: pad(w, 0), padY: pad(w, 1), spill: w.spill, inset: w.inset, drop: w.drop, wob: w.wob, dur: 0.32 }) : null;
+      { water: true, padX: pad(w, 0), padY: pad(w, 1), spill: w.spill, inset: w.inset, drop: w.drop, wob: w.wob, tide: w.tide, dur: 0.32 }) : null;
     return el._water;
   }
   // the innermost thing the event is on that takes water, set up if it's new

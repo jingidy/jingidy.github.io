@@ -566,7 +566,8 @@ main, .top { position: relative; z-index: 1; }
     padding: 0 16px 0 10px; background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
     box-shadow: var(--glass-rim);
   }
-  .gl .on-table { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* (also while the page is still finding out whether the painting will draw, so the index never reflows) */
+  .gl .on-table, .gl-wait .on-table { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* wide screens: the painting stays put on the left, the camera walks the table */
@@ -589,6 +590,9 @@ main, .top { position: relative; z-index: 1; }
     box-shadow: var(--glass-rim);
   }
   .gl .on-table { position: fixed; inset: 0; z-index: 3; margin: 0; pointer-events: none; display: block; }
+  /* (until table.js has run the index waits out of sight and out of the flow, as it will be over the
+     painting, so the plain row never flashes; if the painting can't draw, the row shows as the fallback) */
+  .gl-wait:not(.gl) .on-table { position: fixed; visibility: hidden; }
   .gl .on-table a {
     position: absolute; left: 0; top: 0; opacity: 0; white-space: nowrap; pointer-events: none;
     display: flex; border-radius: 999px; transition: color .2s;
@@ -611,6 +615,7 @@ main, .top { position: relative; z-index: 1; }
      sit together as one block */
   .sec { padding-top: clamp(150px, 26vh, 260px); }
   .sec__head { padding-bottom: 20px; }
+  .intake { margin-top: 0; }   /* (the form follows its section's heading like any section's content) */
   .piece { min-height: 96vh; padding-top: 16vh; }
   .piece:first-of-type { padding-top: clamp(36px, 5vh, 56px); }
 }
@@ -697,8 +702,9 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
 .viewer.is-open { opacity: 1; transform: none; }
 .viewer__main {
   min-width: 0; min-height: 0; display: flex; flex-direction: column;
-  padding: 28px 36px 22px var(--gut);
+  padding: 24px 36px 22px var(--gut);   /* (the picture's ink line level with the top of the project's name) */
 }
+.viewer__open { display: contents; }   /* (the picture, its line and its description; on phones it moves under its section's prints) */
 .viewer__main.is-more { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .viewer__stage {
   flex: 1 1 0; min-width: 0; min-height: 160px; display: flex; align-items: flex-end; justify-content: center;   /* the picture sits right on its name */
@@ -803,7 +809,10 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
   width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; color: var(--ink);
   -webkit-tap-highlight-color: transparent; transition: transform .2s var(--paper-ease);
 }
-.vround:hover .ink, .vround:focus-visible .ink { stroke-width: 1.7; }
+/* (pointed at: only the drop, inside the ring; keyboard focus: the ring itself drawn heavier, no second outline) */
+.vround > .water { clip-path: circle(19px); }
+.vround:focus-visible { outline: none; }
+.vround:focus-visible .ink { stroke-width: 2.2; }
 .vround:active { transform: translateY(1px) scale(.96); }
 .vround[disabled] { opacity: .3; cursor: default; }
 /* (the rounds on glass, over the picture: a round of mint washes in) */
@@ -832,6 +841,18 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
 .vzoom__x { position: absolute; top: 14px; right: var(--gut); z-index: 1; padding: 0 16px 0 12px; border-radius: 999px; background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
 .vplay .ico { width: 20px; height: 20px; }
 
+@media (min-width: 900px) {
+  /* desktop: the stage keeps one height for the project (set by site.js); each picture its
+     full height, top level with the project's name, centred in the column, so its foot
+     always meets its name and the arrows, which never move. One too wide for that
+     sits in the middle. The description is there in full; a long one scrolls the column */
+  .viewer__main { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .viewer__stage { flex: none; align-items: flex-start; }
+  .viewer__stage.is-wide { align-items: center; }
+  .viewer__desc { max-height: none; min-height: 0; overflow: visible; }
+  .viewer__desc:not(.is-open) { -webkit-mask-image: none; mask-image: none; }
+  .viewer__more { display: none; }
+}
 @media (max-width: 899px) {
   /* phones and tablets: one column that scrolls. The picture, its name and the
      arrows; then the map, each section's prints in a row that scrolls sideways;
@@ -886,10 +907,13 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
   .viewer__more { display: none; }
 }
 @media (max-width: 599px) {
-  /* phones: the description of the section showing sits right under the
-     picture and its arrows, above the list of sections, so it reads with the
-     picture, not with the last section. Two lines, then More */
-  .viewer__about { order: 3; padding: 6px var(--gut) 2px; }
+  /* phones: "N of M" and the arrows sit in the bar at the top with Close (site.js moves
+     them there). The picture showing opens right under its own section's prints, at its
+     own height, with its name and the section's description: two lines, then More */
+  .viewer__open { display: block; margin-top: 4px; padding-bottom: 8px; }
+  .viewer__stage { height: auto; min-height: 0; padding-top: 8px; }
+  .viewer__head .viewer__step { margin: 0 4px 0 auto; }
+  .viewer__about { padding: 6px var(--gut) 2px; }
   .viewer__desc { max-height: calc(2 * 1.55em); min-height: 0; }
   .viewer__more { margin-top: 0; }
   .viewer__more.is-off { display: none; }

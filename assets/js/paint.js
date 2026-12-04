@@ -472,8 +472,9 @@
      [x, y, w, h] in the canvas), spilling about o.spill ([x, y] px) past
      it and furthest toward where it went in, its outline wandering in
      lobes and o.wob px of ripple: the paper darkens a shade, its grain
-     rises, and the pool's edge dries to a faint darker tide line. o.col is
-     a neutral paper shadow. */
+     rises, and the pool's edge dries to a faint darker tide line (none
+     with o.tide false: inside a control's own ink ring, a tide line would
+     read as a second ring). o.col is a neutral paper shadow. */
   function floodHover(w, h, o) {
     o = o || {};
     var r = rng(o.seed || 1), D = DPR, W = Math.max(1, Math.ceil(w * D)), H = Math.max(1, Math.ceil(h * D));
@@ -529,7 +530,7 @@
           if (water) {
             var e = pool[j], f = Math.min(s, e);
             if (f < -1.2) { px[o4 + 3] = 0; continue; }
-            var front = (1 - smooth(0, 6, s)) * (1 - u), edge = (1 - smooth(0, 2.2, e)) * smooth(0.4, 1, u);
+            var front = (1 - smooth(0, 6, s)) * (1 - u), edge = o.tide === false ? 0 : (1 - smooth(0, 2.2, e)) * smooth(0.4, 1, u);
             var aw = smooth(-0.7, 0.7, f) * (base * (1 + (mo[j] - 0.5) * 0.8) + base * 2.2 * Math.max(front, edge)) * (0.5 + 0.6 * n2[j] + 0.5 * gr[j]);
             px[o4] = col[0]; px[o4 + 1] = col[1]; px[o4 + 2] = col[2]; px[o4 + 3] = Math.min(255, aw * 255);
             continue;
