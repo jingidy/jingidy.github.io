@@ -468,8 +468,8 @@ function main() {
   const soonText = (soonEl ? soonEl.textContent.trim() : '').toUpperCase();
   function drawSoon() {
     const c = soon.getContext('2d');
-    c.fillStyle = '#ecebe6'; c.fillRect(0, 0, 900, 600);
-    c.fillStyle = '#6f737d'; c.textAlign = 'center';
+    c.fillStyle = '#95c3cc'; c.fillRect(0, 0, 900, 600);   // Scribe's sky blue (its site's illus-blue-02)
+    c.fillStyle = '#181a22'; c.textAlign = 'center';   // --ink: the painting's wash lightens it, so it needs the darkest ink to read on the blue
     c.font = '400 92px "Instrument Serif", Georgia, serif'; c.fillText('Scribe', 450, 290);
     c.font = '500 24px "Geist Mono", ui-monospace, monospace'; c.fillText(soonText, 450, 350);
     soonTex.needsUpdate = true; dirty();
@@ -916,7 +916,7 @@ function main() {
         // come near it, the wash simply stops short in a soft, wandering edge.
         float wander = (fD.z - 0.5) * 30.0;
         float dCut = sdBox(P, uCutB * vec4(css, css));
-        // the first screen's words (title, lede, buttons), the name at the
+        // the first screen's words (title, buttons), the name at the
         // top left, and the footer's words: the wash comes in close and flows
         // round them in its own watercolor edge (eTxt, below). The blocks
         // merge into one smooth shape, so the edge never steps from one to
@@ -1405,11 +1405,11 @@ function main() {
   const foot = Array.from(document.querySelectorAll('.foot > *'));
   const nameEl = document.querySelector('.top__name');
   const lastBlock = document.querySelector('.intake');
-  const heroBits = Array.from(document.querySelectorAll('.hero__title > span, .hero__lede, .hero__acts > *'));
-  // the first screen's words, as three blocks the wash keeps clear of: the title, the lede, the buttons
+  const heroBits = Array.from(document.querySelectorAll('.hero__title > span, .hero__recs li, .hero__acts > *'));
+  // the first screen's words, as three blocks the wash keeps clear of: the title, the quotes and the buttons
   const heroGroups = [
     Array.from(document.querySelectorAll('.hero__title > span')),
-    Array.from(document.querySelectorAll('.hero__lede')),
+    Array.from(document.querySelectorAll('.hero__recs li')),
     Array.from(document.querySelectorAll('.hero__acts > *'))
   ];
   // the inked parts of the words: their lines of text (a button counts whole, with its ink line and bloom)
@@ -1712,6 +1712,7 @@ function main() {
       }
       // (a frame of the gentle motion alone redraws only what moves: postLive)
       draw(cur, w, h, dpr, visible(cur), !moving && !needs);
+      restY = mode === 'narrow' && scrollY <= 1 ? scrollY : -1;
       if (mode === 'wide') placeNotes();
       placeCue();
       needs = false;
@@ -1792,10 +1793,33 @@ function main() {
   // on screen. The still scrolls with the page like any picture, so nothing is
   // redrawn as you scroll and the painting doesn't stay pinned behind the words.
   // At the very top, and once the window is gone, the live painting shows as before.
+  // The still is the live painting's own last frame at rest, copied from the
+  // window it showed in, so it matches on any screen (the poster image, made
+  // for phones, is only a fallback before there's been a frame at rest).
   const heroSlotEl = document.querySelector('.slot--hero');
+  // (it runs on a little past the window's foot, under the ragged top edge of the words' sheet below it)
+  const STILL_BELOW = 40;
+  let restY = -1, stillCv = null, stillOk = false;
+  function snapStill() {
+    if (restY < 0) return;   // the last frame wasn't at rest: keep the still from before, if any
+    const gl = renderer && renderer.domElement, pr = paintingEl.getBoundingClientRect(), sr = heroSlotEl.getBoundingClientRect();
+    if (!gl || !pr.width || !sr.width) return;
+    const k = gl.width / pr.width, top = sr.top + scrollY - restY - pr.top;
+    const sx = Math.round((sr.left - pr.left) * k), sy = Math.round(top * k), sw = Math.round(sr.width * k), sh = Math.round((sr.height + STILL_BELOW) * k);
+    if (sx < 0 || sy < 0 || sx + sw > gl.width || sy + sh > gl.height) return;
+    if (!stillCv) { stillCv = document.createElement('canvas'); stillCv.className = 'slot__still'; stillCv.setAttribute('aria-hidden', 'true'); heroSlotEl.appendChild(stillCv); }
+    if (stillCv.width !== sw || stillCv.height !== sh) { stillCv.width = sw; stillCv.height = sh; }
+    stillCv.getContext('2d').drawImage(gl, sx, sy, sw, sh, 0, 0, sw, sh);
+    stillOk = true;
+  }
   function setRide() {
     const on = mode === 'narrow' && !!ngeo && scrollY > 1 && ngeo.top + ngeo.h - scrollY > 0;
-    if (on !== heroRide) { heroRide = on; if (heroSlotEl) heroSlotEl.classList.toggle('is-still', on); if (!on) needs = true; }
+    if (on !== heroRide) {
+      if (on && heroSlotEl) snapStill();
+      heroRide = on;
+      if (heroSlotEl) { heroSlotEl.classList.toggle('is-still', on); heroSlotEl.classList.toggle('has-still', stillOk); }
+      if (!on) needs = true;
+    }
     return on;
   }
   function setMode() {
@@ -1810,7 +1834,7 @@ function main() {
   }
   setMode();
   wideMQ.addEventListener('change', setMode);
-  addEventListener('resize', () => { geo = null; ngeo = null; needsAll = true; wake(); });
+  addEventListener('resize', () => { geo = null; ngeo = null; needsAll = true; stillOk = false; wake(); });
   addEventListener('scroll', () => {
     // (while the first screen's still is shown, a scroll changes nothing in the painting:
     // the loop only checks whether the camera should start its walk to the next section)

@@ -770,11 +770,16 @@
   }
   function setImage(el, prop, canvas, cls) {
     blobOf(canvas, function (b) {
-      var old = el['_' + prop];
-      el['_' + prop] = URL.createObjectURL(b);
-      el.style.setProperty(prop, 'url("' + el['_' + prop] + '")');
-      if (cls) el.classList.add(cls);
-      if (old) setTimeout(function () { URL.revokeObjectURL(old); }, 2000);   // once the new one has been drawn
+      var old = el['_' + prop], url = URL.createObjectURL(b), img = new Image();
+      // swapped in only once it's decoded, so the old one never gives way to a blank frame
+      var put = function () {
+        el['_' + prop] = url;
+        el.style.setProperty(prop, 'url("' + url + '")');
+        if (cls) el.classList.add(cls);
+        if (old) setTimeout(function () { URL.revokeObjectURL(old); }, 2000);   // once the new one has been drawn
+      };
+      img.src = url;
+      if (img.decode) img.decode().then(put, put); else put();
     });
   }
   function seedOf(i, k) { return 101 + i * 37 + k; }
@@ -786,9 +791,10 @@
       jobs.push(function () {
         var w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
         if (w < 4 || h < 4) return;
-        var key = w + 'x' + h;
-        if (el._washKey === key) return;
-        el._washKey = key;
+        // the wash is stretched to the box, so a small change in height (the
+        // form's chosen answer opening a longer or shorter line) keeps it
+        if (el._washW === w && el._washH && Math.abs(h - el._washH) < el._washH * 0.25) return;
+        el._washW = w; el._washH = h;
         setImage(el, '--wash', make(w, h, i), 'is-washed');
       });
     });
@@ -813,17 +819,20 @@
      the button's own wash). Let go, and it dries back. A tap floods it from
      the finger; keyboard focus floods it from its left. With reduced motion
      it simply appears, settled. */
+  // (the ghost buttons splash the same way, in mint, over a pill a little
+  // bigger than their words: padX, padY past each side)
   var still = matchMedia('(prefers-reduced-motion: reduce)');
-  Array.prototype.forEach.call(document.querySelectorAll('.btn'), function (el, i) {
-    var box = document.createElement('span'); box.className = 'btn__wet'; box.setAttribute('aria-hidden', 'true');
+  function splash(sel, cls, col, padX, padY, margin, k) {
+  Array.prototype.forEach.call(document.querySelectorAll(sel), function (el, i) {
+    var box = document.createElement('span'); box.className = cls; box.setAttribute('aria-hidden', 'true');
     el.appendChild(box);
     var fx = null, raf = 0, t0 = 0, ox = 0, oy = 0;
     // laid out for the button's size (and again only if that changes)
     function make() {
-      var w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
+      var w = Math.round(el.offsetWidth) + 2 * padX, h = Math.round(el.offsetHeight) + 2 * padY;
       if (w < 4 || h < 4) return null;
       if (fx && fx.key === w + 'x' + h) return fx;
-      fx = P.floodHover(w, h, { col: PINK_DEEP, seed: seedOf(i, 11), margin: 5, radius: h * 0.42 });
+      fx = P.floodHover(w, h, { col: col, seed: seedOf(i, k), margin: margin, radius: h * 0.42, blot: padX ? 34 : 0 });
       fx.key = w + 'x' + h;
       box.textContent = ''; box.appendChild(fx.canvas);
       return fx;
@@ -836,7 +845,7 @@
     }
     function wet(x, y) {
       if (!make() || el.classList.contains('is-wet')) return;
-      ox = x; oy = y;
+      ox = x + padX; oy = y + padY;
       el.classList.add('is-wet');
       cancelAnimationFrame(raf); clearTimeout(el._dry);
       if (still.matches) { fx.draw(9, ox, oy); return; }
@@ -853,77 +862,48 @@
     el.addEventListener('focus', function () { if (el.matches(':focus-visible')) wet(Math.min(24, el.offsetWidth * 0.15), el.offsetHeight / 2); });
     el.addEventListener('blur', dry);
   });
-  /* A loose ink line round a rounded box, as a technical pen draws it:
-     wandering a little, starting anywhere and running on past its start,
-     round a soft wash of fill (if any). Used for the form's fields and its
-     ballot circles. o: seed, radius, ink (rgb), inkA, inkW, fill (rgba string), pad */
-  function inkLoop(w, h, o) {
-    var r = P.rng(o.seed || 1), pad = o.pad == null ? 3 : o.pad;
-    var c = document.createElement('canvas'), D = P.DPR || 1;
-    c.width = Math.ceil(w * D); c.height = Math.ceil(h * D);
-    var ctx = c.getContext('2d'); ctx.setTransform(D, 0, 0, D, 0, 0);
-    var x0 = pad, y0 = pad, iw = w - 2 * pad, ih = h - 2 * pad, rad = Math.min(o.radius || 12, iw / 2, ih / 2);
-    var pts = [], step = 3;
-    var cs = [[x0 + iw - rad, y0 + rad, -Math.PI / 2], [x0 + iw - rad, y0 + ih - rad, 0], [x0 + rad, y0 + ih - rad, Math.PI / 2], [x0 + rad, y0 + rad, Math.PI]];
-    var lens = [ih - 2 * rad, iw - 2 * rad, ih - 2 * rad, iw - 2 * rad], dirs = [[0, 1], [-1, 0], [0, -1], [1, 0]];
-    cs.forEach(function (q, k) {
-      var na = Math.max(4, Math.round(rad * Math.PI / 2 / step));
-      for (var i = 0; i < na; i++) { var t = q[2] + i / na * Math.PI / 2; pts.push([q[0] + Math.cos(t) * rad, q[1] + Math.sin(t) * rad]); }
-      var t1 = q[2] + Math.PI / 2, ex = q[0] + Math.cos(t1) * rad, ey = q[1] + Math.sin(t1) * rad, ne = Math.max(1, Math.round(lens[k] / step));
-      for (var j = 0; j < ne; j++) pts.push([ex + dirs[k][0] * lens[k] * j / ne, ey + dirs[k][1] * lens[k] * j / ne]);
-    });
-    var n = pts.length, cx = w / 2, cy = h / 2;
-    if (o.fill) {
-      ctx.beginPath();
-      var ph0 = r() * 6.28;
-      pts.forEach(function (p, i) {
-        var nx = p[0] - cx, ny = p[1] - cy, nl = Math.hypot(nx, ny) || 1, wob = Math.sin(i / n * 6.28 * 3 + ph0) * 0.8 - 0.6;
-        var x = p[0] + nx / nl * wob, y = p[1] + ny / nl * wob;
-        if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-      });
-      ctx.closePath(); ctx.fillStyle = o.fill; ctx.fill();
-    }
-    var ink = o.ink || [30, 34, 54], passes = o.passes || 1;
-    for (var pass = 0; pass < passes; pass++) {
-      var st = Math.floor(r() * n), run = Math.round(n * (pass ? 0.35 + r() * 0.25 : 1.05 + r() * 0.05));
-      var ox = (r() - 0.5) * 2.2, oy = (r() - 0.5) * 1.6, ph = r() * 6.28;
-      ctx.beginPath();
-      for (var s = 0; s <= run; s++) {
-        var p = pts[(st + s) % n], u = s / n;
-        var nx = p[0] - cx, ny = p[1] - cy, nl = Math.hypot(nx, ny) || 1;
-        var wob = Math.sin(u * 6.28 * 2 + ph) * 0.9 + Math.sin(u * 6.28 * 5 + ph * 2) * 0.35 - 0.8 + u * 1.2;
-        var x = p[0] + ox + nx / nl * wob, y = p[1] + oy + ny / nl * wob;
-        if (s) ctx.lineTo(x, y); else ctx.moveTo(x, y);
-      }
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = (o.inkW || 1.2) * (pass ? 0.7 : 1);
-      ctx.strokeStyle = 'rgba(' + ink.join(',') + ',' + ((o.inkA == null ? 0.78 : o.inkA) * (pass ? 0.5 : 1)) + ')'; ctx.stroke();
-    }
-    return c;
   }
-  // paint a CSS image on each matching element, to its size (again only if that changes)
-  function sized(sel, prop, make, cls) {
-    Array.prototype.forEach.call(document.querySelectorAll(sel), function (el, i) {
-      jobs.push(function () {
-        var w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
-        if (w < 4 || h < 4) return;
-        var key = w + 'x' + h;
-        if (el['_k' + prop] === key) return;
-        el['_k' + prop] = key;
-        setImage(el, prop, make(w, h, i), cls);
-      });
-    });
-  }
-  /* The contact form. Each field is a loose ink line round a soft white
-     wash, with a wash of the gold highlight for while it's typed in, and the
-     line drawn again in vermilion for when it's missing. (The answers above
-     need no paint: a plain line marks the chosen one, in site.css.) */
-  sized('.field__box', '--loop', function (w, h, i) { return inkLoop(w + 6, h + 6, { seed: seedOf(i, 24), radius: 13, pad: 3, inkW: 1.2, inkA: 0.75, passes: 2 }); }, null);
-  sized('.field__box', '--loop-bad', function (w, h, i) { return inkLoop(w + 6, h + 6, { seed: seedOf(i, 25), radius: 13, pad: 3, inkW: 1.5, inkA: 0.9, ink: VERMILION, passes: 2 }); }, null);
-  sized('.field__box', '--fieldbg', function (w, h, i) { return inkLoop(w, h, { seed: seedOf(i, 26), radius: 12, pad: 1, inkA: 0, fill: 'rgba(255,255,255,.78)' }); }, 'is-inked');
-  sized('.field__box', '--fieldwash', function (w, h, i) {
-    return P.pageWash(w - 4, h - 4, SUN, { seed: seedOf(i, 27), margin: 3, amp: 2.5, base: 0.26, layers: 3, alpha: 0.06, rim: 0.82, rimA: 0.3, mottle: 3 });
-  }, null);
+  splash('.btn', 'btn__wet', PINK_DEEP, 0, 0, 5, 11);
+  splash('.link', 'link__wet', [70, 176, 124], 40, 24, 3, 13);
   if (form) form.addEventListener('change', function () { run(); });
+
+  /* The first screen's quotes: one at a time, each for a few seconds, then
+     the next fades in over it. Underneath, which one of how many, with
+     buttons to step back and on (a step starts its time afresh). It holds
+     while pointed at or focused, and with reduced motion they simply stack,
+     all three showing. */
+  (function () {
+    var list = document.querySelector('.hero__recs'), recs = list ? list.children : [];
+    if (recs.length < 2 || still.matches) return;
+    var HOLD = 6500, n = recs.length, on = 0, ran = 0, held = false;
+    var arrow = function (d) { return '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; };
+    var nav = document.createElement('div'); nav.className = 'recs__nav';
+    nav.innerHTML = '<button type="button" aria-label="Previous quote">' + arrow('M8.5 3 4.5 7l4 4') + '</button>' +
+      '<span></span>' +
+      '<button type="button" aria-label="Next quote">' + arrow('M5.5 3l4 4-4 4') + '</button>';
+    var count = nav.querySelector('span');
+    list.parentNode.insertBefore(nav, list.nextSibling);
+    list.classList.add('is-turning');
+    function show(k) {
+      on = (k + n) % n; ran = 0;
+      for (var i = 0; i < n; i++) recs[i].classList.toggle('is-on', i === on);
+      count.textContent = (on + 1) + ' / ' + n;
+    }
+    show(0);
+    nav.firstChild.addEventListener('click', function () { show(on - 1); });
+    nav.lastChild.addEventListener('click', function () { show(on + 1); });
+    setInterval(function () {
+      if (held || document.hidden) return;
+      ran += 100;
+      if (ran >= HOLD) show(on + 1);
+    }, 100);
+    [list, nav].forEach(function (el) {
+      el.addEventListener('pointerenter', function () { held = true; });
+      el.addEventListener('pointerleave', function () { held = false; });
+      el.addEventListener('focusin', function () { held = true; });
+      el.addEventListener('focusout', function () { held = false; });
+    });
+  })();
 
   /* Phones and tablets: the words lie on sheets of the page sliding over
      the painting, and where one meets a window onto the painting, the
@@ -953,10 +933,6 @@
     var bh = Math.max(8, Math.round(h * (h > 60 ? 0.42 : 0.56)));
     return P.brushStroke(w, bh, SUN, { seed: seedOf(i, 4), th: bh * 0.92, alpha: 0.46, layers: 3, bow: bh * 0.06 });
   });
-  // the mint stroke that opens the quotes on the first screen
-  washes('.hero__rule', function (w, h, i) {
-    return P.brushStroke(w, h, SUN, { seed: seedOf(i, 5), th: h * 0.95, alpha: 0.9, layers: 4, bow: 0.8 });
-  });
   washes('.intake', function (w, h, i) {
     return P.pageWash(w, h, [210, 240, 224], { seed: seedOf(i, 3), margin: 4, amp: 3, base: 0.2, layers: 4, alpha: 0.045, rim: 0.8, rimA: 0.42, mottle: 4 });
   });
@@ -982,7 +958,7 @@
     // every text link's hover (and the nav's mark under the section you're
     // in): a quick stroke of the gold highlight, washed in under the words
     var LINKS = [0, 1, 2, 3].map(function (k) { return P.brushStroke(220, 18, SUN, { seed: 312 + k, th: 15.5, alpha: 0.6, layers: 3, bow: 1 }); });
-    Array.prototype.forEach.call(document.querySelectorAll('.link, .top__nav > a:not(.btn), .essay__go, .on-table a b'), function (el, k) {
+    Array.prototype.forEach.call(document.querySelectorAll('.top__nav > a:not(.btn), .essay__go, .on-table a b'), function (el, k) {
       setImage(el, '--linkwash', LINKS[k % LINKS.length], null);
     });
   });

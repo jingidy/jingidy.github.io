@@ -475,13 +475,16 @@
     var n1 = noiseField(W, H, 7 * D, r), n2 = noiseField(W, H, 2.4 * D, r), gr = noiseField(W, H, 1.1 * D, r), mo = noiseField(W, H, 22 * D, r);
     var col = o.col || [122, 24, 58], m = o.margin == null ? 5 : o.margin, rad = Math.min((h - 2 * m) / 2, o.radius || (h - 2 * m) * 0.42);
     var dur = o.dur || 0.2, BR = h * 0.62;
-    // the rim, worked out once
-    var rim = new Float32Array(W * H);
-    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) rim[y * W + x] = 1 - smooth(0, 6, -sdRound(x / D, y / D, m, m, w - 2 * m, h - 2 * m, rad));
+    // the rim, worked out once. o.blot: no shape to fill, just a round-ish
+    // spot of pigment (o.blot px across its middle) where it went in
+    var rim = new Float32Array(W * H), blot = o.blot || 0;
+    if (!blot) for (var y = 0; y < H; y++) for (var x = 0; x < W; x++)
+      rim[y * W + x] = 1 - smooth(0, 6, -sdRound(x / D, y / D, m, m, w - 2 * m, h - 2 * m, rad));
     function draw(t, ox, oy) {
-      var far = Math.max(Math.hypot(ox, oy), Math.hypot(w - ox, oy), Math.hypot(ox, h - oy), Math.hypot(w - ox, h - oy)) + 18;
+      if (blot) { ox = Math.min(Math.max(ox, blot + 4), w - blot - 4); oy = Math.min(Math.max(oy, blot + 4), h - blot - 4); }
+      var far = blot || Math.max(Math.hypot(ox, oy), Math.hypot(w - ox, oy), Math.hypot(ox, h - oy), Math.hypot(w - ox, h - oy)) + 18;
       var u = Math.min(1, Math.max(0, t / dur)), R = far * (1 - Math.pow(1 - u, 2.2));
-      var amp = 16 * Math.min(1, R / 40);
+      var amp = (blot ? 6 : 16) * Math.min(1, R / 40);
       for (var py = 0; py < H; py++) {
         var yy = py / D;
         for (var qx = 0; qx < W; qx++) {
@@ -494,8 +497,16 @@
           // the back-run: paler inside, a dark ring where it stopped
           var br = BR * smooth(0.25, 1, u) + (n1[j] - 0.5) * 12 + (n2[j] - 0.5) * 3 - Math.hypot(xx - ox, yy - oy);
           var inB = smooth(-1, 1, br), ringB = inB * (1 - smooth(0, 3.5, br));
-          a = a * (1 - 0.62 * inB) + ringB * 0.32;
-          dk = Math.min(dk, 1 - 0.25 * ringB);
+          if (blot) {
+            // a spot: richest in the middle, thinning a little to its edge,
+            // which dries a touch darker; no paler back-run
+            var dist = Math.hypot(xx - ox, yy - oy);
+            a *= 0.68 * (1 - 0.4 * smooth(0, far, dist));
+            dk = Math.min(dk, 1 - 0.16 * (1 - smooth(0, 3, s)));
+          } else {
+            a = a * (1 - 0.62 * inB) + ringB * 0.32;
+            dk = Math.min(dk, 1 - 0.25 * ringB);
+          }
           px[o4] = col[0] * dk; px[o4 + 1] = col[1] * dk; px[o4 + 2] = col[2] * dk; px[o4 + 3] = Math.min(255, a * 255);
         }
       }
