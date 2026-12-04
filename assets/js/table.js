@@ -1396,6 +1396,15 @@ function main() {
   function setDap(v) { dap.uDap.value = v; }
   const t0 = performance.now();
   function tick(now) { dap.uTime.value = reduce ? 3.0 : freezeT != null ? freezeT : (now - t0) / 1000 + 3.0; }
+  // (narrow: the light's own clock, which stops while the page is scrolled and
+  // goes on from there, so it never jumps when it starts again)
+  const LIGHT_REST = 200;
+  let scrollT = -1e9, lightT = 3.0, lightNow = 0;
+  function tickN(now, hold) {
+    const d = lightNow ? Math.min(0.1, Math.max(0, (now - lightNow) / 1000)) : 0; lightNow = now;
+    if (!hold) lightT += d;
+    dap.uTime.value = reduce ? 3.0 : freezeT != null ? freezeT : lightT;
+  }
 
   /* ---------------- wide screens: one painting, a walking camera ---------------- */
   const paintingEl = document.querySelector('.painting');
@@ -1485,15 +1494,28 @@ function main() {
     const narrow = mode === 'narrow';
     if (narrow && !ngeo) nMeasure();
     // (narrow: the camera arrives as a section's window is centred on the screen)
-    const vh = innerHeight, focal = narrow ? vh * Math.max(0.05, 0.5 - ngeo.win / 2) : vh * 0.32, enter = vh * (narrow ? 0.92 : 0.8);
+    const vh = narrow ? ngeo.vh : innerHeight, focal = narrow ? vh * Math.max(0.05, 0.5 - ngeo.win / 2) : vh * 0.32, enter = vh * (narrow ? 0.92 : 0.8);
     let i = 0;
     const tops = blocks.map(b => b.getBoundingClientRect().top);
     for (let k = 0; k < blocks.length; k++) if (tops[k] <= focal) i = k;
     const a = blocks[i].dataset.view;
-    let t = 0, b = a;
+    // (narrow: a section's window, kept by the first of its blocks)
+    const winOf = (k) => { while (k > 0 && blocks[k - 1].dataset.view === blocks[k].dataset.view) k--; const el = blocks[k]; return el.classList.contains('slot') ? el : el.querySelector('.slot'); };
+    const wA = narrow ? winOf(i) : null, rA = wA ? wA.getBoundingClientRect() : null;
+    let t = 0, b = a, rB = null;
     if (i + 1 < blocks.length) {
       b = blocks[i + 1].dataset.view;
-      t = Math.min(1, Math.max(0, (enter - tops[i + 1]) / (enter - focal)));
+      const wB = narrow && b !== a ? winOf(i + 1) : null;
+      rB = wB ? wB.getBoundingClientRect() : null;
+      if (rA && rB) {
+        // (narrow: the camera goes over to the next view as its window takes
+        // over the screen from this one's; with neither on the screen, it walks
+        // there between them, behind the words)
+        const vis = (r) => Math.max(0, Math.min(r.bottom, vh) - Math.max(r.top, 0));
+        const va = vis(rA), vb = vis(rB);
+        if (va + vb > 0) t = Math.min(1, Math.max(0, (vb / (va + vb) - 0.3) / 0.4));
+        else { const gone = Math.max(0, -rA.bottom), due = Math.max(0, rB.top - vh); t = gone + due > 0 ? gone / (gone + due) : 1; }
+      } else t = Math.min(1, Math.max(0, (enter - tops[i + 1]) / (enter - focal)));
       t = reduce ? Math.round(t) : t * t * (3 - 2 * t);
     }
     // how far into the project being read: the zoom reaches full size about
@@ -1506,6 +1528,15 @@ function main() {
     }
     const lay = narrow ? narrowLayout : layoutFor;
     const A = resolve(a, lay(a, z)), B = resolve(b, lay(b, 0));
+    if (narrow) {
+      // (narrow: each view rides with its window, slower than the page: up as
+      // its window leaves, and up from below as the next one comes in)
+      let offA = 0;
+      if (a === 'hero') offA = -riseAt(Math.min(scrollY, ngeo.top + ngeo.h));
+      else if (rA) offA = RISE * Math.max(-(focal + rA.height), Math.min(0, rA.top - focal));
+      shiftY(A, offA / vh);
+      if (rB) shiftY(B, RISE * Math.max(0, Math.min(vh - focal, rB.top - focal)) / vh);
+    }
     heroWeight = a === 'hero' ? 1 - t : 0;
     endWeight = a === 'wide' ? 1 : b === 'wide' ? t : 0;
     activeView = t > 0.5 ? b : a;
@@ -1513,6 +1544,17 @@ function main() {
     // from one print to the next the camera rises a little as it travels and
     // settles down over the next print
     if (a !== b && A[15] > 0.5 && B[15] > 0.5) out[3] *= 1 + 0.5 * Math.sin(Math.PI * t);
+    // (narrow: while two windows share the screen the wash opens out over
+    // the table from the top of the one to the foot of the other, so neither
+    // shows bare paper while the camera walks)
+    if (narrow && rA && rB) {
+      const va = Math.max(0, Math.min(rA.bottom, vh) - Math.max(rA.top, 0)), vb = Math.max(0, Math.min(rB.bottom, vh) - Math.max(rB.top, 0));
+      const o0 = Math.min(1, Math.min(va, vb) / (WALK_OPEN * vh)), o = o0 * o0 * (3 - 2 * o0);
+      if (o > 0) {
+        const top = Math.max(out[10] + out[12], 1 - Math.max(0, rA.top) / vh + 0.06), bot = Math.min(out[10] - out[12], 1 - Math.min(vh, rB.bottom) / vh - 0.06);
+        out[10] += ((top + bot) / 2 - out[10]) * o; out[12] += ((top - bot) / 2 - out[12]) * o;
+      }
+    }
     return out;
   }
 
@@ -1644,7 +1686,6 @@ function main() {
     // behind (the spring is stepped finely, so a long step is still smooth)
     const dt = Math.max(0, Math.min(2, (now - last) / 1000)); last = Math.max(last, now);
     const goal = targetState();
-    setRide();
     if (!cur) { cur = goal.slice(); vel = goal.map(() => 0); }
     let moving = false;
     if (reduce) { for (let i = 0; i < cur.length; i++) { if (Math.abs(goal[i] - cur[i]) > 1e-4) moving = true; cur[i] = goal[i]; } }
@@ -1663,13 +1704,14 @@ function main() {
     if (hovered && Math.max(heroWeight, endWeight) < 0.5 && !hoverByFocus) hovered = null;
     if (settlePrints(dt, VIEWS[activeView] && VIEWS[activeView].read ? activeView : '')) moving = true;
     // the light keeps moving while it's on the table
-    // (narrow, first screen: the light holds still while the painting rides with the page)
-    // (a view drawn ahead gets the light it will have: the first screen's, or none)
-    const dv = snap ? dappleFor(snap.top ? 1 : 0, 0) : dappleFor(heroRide ? 1 : heroWeight, endWeight);
+    const dv = dappleFor(heroWeight, endWeight);
     if (Math.abs(dv - dap.uDap.value) > 1e-3) moving = true;
     setDap(dv);
     const alive = !reduce && dv > 0.002;
-    if (alive) tick(now);
+    // (narrow: the light and its shadows hold still while the page is scrolled,
+    // so a scroll frame only redraws the camera's view; they move on again a
+    // moment after the scroll stops, from where they stopped)
+    if (alive) { if (mode === 'narrow') tickN(now, now - scrollT < LIGHT_REST); else tick(now); }
     // the phone plays while you're looking at it
     const mp = prints.mindpals;
     const wantPlay = !reduce && activeView === 'mindpals';
@@ -1679,18 +1721,16 @@ function main() {
     // the phone's video) is drawn at a film-like rate.
     const ambient = alive || !mp.video.paused;
     ambientOn = ambient;
-    // (while the first screen rides with the page, nothing is drawn: the
-    // painting is paused where it lies, except when it's first laid there)
-    if (heroRide && !snap) { needs = false; ambientOn = false; return moving; }
-    if (snap) { cur = snap.state.slice(); vel = cur.map(() => 0); }
-    const due = moving || needs || !!snap || (ambient && now - gov.lastDraw >= 1000 / Q.ambientFps - 4);
+    const due = moving || needs || (ambient && now - gov.lastDraw >= 1000 / Q.ambientFps - 4);
     if (due) {
       // reading a print gets a sharper render (capped)
       // (never below one pixel per CSS pixel, so the watercolor edge never shows pixels)
       // (a phone's painting fills its screen behind the words, so it's drawn a little finer)
       const base = cur[15] > 0.5 ? Q.dprRead : mode === 'narrow' ? Q.slotDpr : Q.dpr;
       const dpr = +Math.min(window.devicePixelRatio || 1, Math.max(1, base * gov.scale)).toFixed(3);
-      const w = innerWidth, h = innerHeight;
+      // (narrow: the painting is as tall as the screen with the browser's bars
+      // hidden, so the bars coming and going never resize it)
+      const w = innerWidth, h = mode === 'narrow' ? ngeo.vh : innerHeight;
       // (three.js sizes the canvas to floor(w * dpr): compared with that, it's
       // only resized when its size changes, not every frame at some widths)
       if (renderer.domElement.width !== Math.floor(w * dpr) || renderer.domElement.height !== Math.floor(h * dpr)) {
@@ -1710,9 +1750,19 @@ function main() {
         // a phone gets a finer brush, and the first screen's wash runs off its right edge only
         post.uniforms.uCutB.value.set(9, 9, 9, 9); post.uniforms.uTxt.value.forEach(v => v.set(9, 9, 9, 9));
         // (a tablet's first screen: the wash keeps clear of the title's lines, wherever they've
-        // scrolled to; or where they are for a view drawn ahead, snap.sy)
-        const sy = snap ? snap.sy : scrollY;
-        if (ngeo && ngeo.tab) ngeo.tl.forEach((q, k) => post.uniforms.uTxt.value[k].set(-1, 1 - (q[3] - sy) / h, q[2] / w, 1 - (q[1] - sy) / h));
+        // scrolled to; as the title scrolls away the cut-outs draw back off the left edge, so
+        // the wash closes in again where they were)
+        if (ngeo && ngeo.tab && ngeo.tl.length) {
+          const tEnd = Math.max(1, ngeo.tl[ngeo.tl.length - 1][3]), u = Math.min(1, Math.max(0, scrollY / tEnd)), k = 1 - u * u * (3 - 2 * u);
+          ngeo.tl.forEach((q, j) => post.uniforms.uTxt.value[j].set(-1, 1 - (q[3] - scrollY) / h, -1 + (q[2] / w + 1) * k, 1 - (q[1] - scrollY) / h));
+        }
+        // (the first screen's quotes and buttons scroll up over the table faster
+        // than it rises, so once you scroll the wash keeps clear of them too,
+        // drawn in from off the left edge, so the first screen at rest is as it was)
+        if (ngeo && ngeo.hq) {
+          const q = ngeo.hq, u = Math.min(1, Math.max(0, scrollY / 60)), k = u * u * (3 - 2 * u);
+          post.uniforms.uTxt.value[3].set(-1, 1 - (q[3] - scrollY) / h, -1 + (q[2] / w + 1) * k, 1 - (q[1] - scrollY) / h);
+        }
         // (and comes in close under them, so the scene starts right under the title)
         post.uniforms.uGap.value = ngeo && ngeo.tab ? -10 : 36;
         post.uniforms.uK.value = Math.min(1, Math.max(0.55, w / 720));
@@ -1721,8 +1771,6 @@ function main() {
       }
       // (a frame of the gentle motion alone redraws only what moves: postLive)
       draw(cur, w, h, dpr, visible(cur), !moving && !needs);
-      // (what's drawn is the first screen as it lies at the top of the page)
-      drawnTop = snap ? snap.top : mode === 'narrow' && scrollY <= 1; drawnH = h;
       if (mode === 'wide') placeNotes();
       placeCue();
       needs = false;
@@ -1765,7 +1813,7 @@ function main() {
   const winSlot = document.querySelector('.piece .slot');
   let ngeo = null;
   function nMeasure() {
-    const vh = innerHeight;
+    const vh = paintingEl.clientHeight || innerHeight;
     const hr = heroSlot ? heroSlot.getBoundingClientRect() : null;
     const top = hr ? hr.top + scrollY : vh * 0.3, h = hr && hr.height > 10 ? hr.height : innerWidth * 0.8;
     const wh = winSlot ? winSlot.getBoundingClientRect().height : 0;
@@ -1773,16 +1821,21 @@ function main() {
     const tab = innerWidth >= 600;
     const tl = tab ? titleLines.map(el => { const r = inkRect(el); return [r[0] - 6, r[1] - 6 + scrollY, r[2] + 6, r[3] + 6 + scrollY]; }) : [];
     const win = Math.min(0.9, Math.max(0.3, (wh || vh * 0.62) / vh));
-    // (the first project: where its window is, in page px, and the scroll at
-    // which the camera has arrived at it, its window centred: see targetState)
-    const b1 = blocks[1], s1 = b1 && b1.querySelector('.slot'), r1 = s1 ? s1.getBoundingClientRect() : null;
-    const first = r1 && r1.height > 10 ? { view: b1.dataset.view, top: r1.top + scrollY, h: r1.height,
-      at: b1.getBoundingClientRect().top + scrollY - vh * Math.max(0.05, 0.5 - win / 2) } : null;
-    ngeo = { top, h, win, tab, tl, first };
+    // (the quotes and buttons under the first screen's window, in page px)
+    const qb = heroGroups[1].concat(heroGroups[2]).map(inkRect);
+    const hq = qb.length ? [Math.min(...qb.map(q => q[0])) - 6, Math.min(...qb.map(q => q[1])) - 6 + scrollY, Math.max(...qb.map(q => q[2])) + 6, Math.max(...qb.map(q => q[3])) + 6 + scrollY] : null;
+    ngeo = { top, h, win, tab, tl, hq, vh, vw: innerWidth };
   }
+  // As the first screen scrolls up, the table rises with its window, but
+  // slower than the page (RISE of the scroll, easing in from rest), so a frame
+  // the painting runs behind the page reads as depth, not a stutter. In px.
+  const RISE = 0.7, RISE_IN = 60, WALK_OPEN = 0.12;
+  const riseAt = (s) => s <= 0 ? 0 : RISE * (s - RISE_IN * (1 - Math.exp(-s / RISE_IN)));
+  // (a view moved down the screen by d, a share of its height: the camera's lens and the wash's edge together)
+  function shiftY(s, d) { s[8] += d; s[10] -= d; }
   function narrowLayout(name) {
     if (!ngeo) nMeasure();
-    const vw = innerWidth, vh = innerHeight, aspect = vw / vh, W = ngeo.win;
+    const vw = innerWidth, vh = ngeo.vh, aspect = vw / vh, W = ngeo.win;
     if (name === 'hero' && ngeo.tab && ngeo.tl.length > 1) {
       // A tablet is wide enough that the table in its window left its
       // objects small. Here the camera comes closer, so they're larger and
@@ -1805,57 +1858,7 @@ function main() {
   }
 
   /* ---------------- mode switching and the loop ---------------- */
-  let mode = '', heroRide = false;
-  // Narrow screens, first screen: once you scroll, the painting itself scrolls
-  // with the page, paused, as the first screen's picture: it stops being fixed
-  // and lies on the page where the top of the page is, so the browser moves it
-  // like any picture and nothing is drawn as you scroll. The first project's
-  // window, coming up under it, shows that project's view as the camera will
-  // find it (drawn once ahead and laid behind the words at that window, so the
-  // sheets' edges lie over it as they do over the painting). This lasts until
-  // the camera would have arrived at the first project, its window centred;
-  // then the painting is fixed again and drawn there, the same picture. At the
-  // very top it's fixed again too. (Each picture is drawn once as the ride
-  // starts, if it isn't already what's there.)
-  const AHEAD_M = 40;   // (the first project's picture runs this far past its window, under the sheets)
-  let drawnTop = false, drawnH = 0, snap = null, aheadCv = null, aheadKey = '';
-  function paintAs(state, sy, top) { snap = { state, sy, top }; needs = true; needsAll = true; try { frame(performance.now()); } finally { snap = null; } }
-  function drawAhead() {
-    const f = ngeo.first, gl = renderer && renderer.domElement;
-    const key = innerWidth + 'x' + innerHeight + ':' + Math.round(f.top) + ':' + Math.round(f.at);
-    if (aheadKey === key || !gl) return;
-    // the first project's view, as it is when its window is centred (scrolled to f.at)
-    paintAs(resolve(f.view, narrowLayout(f.view, 0)), f.at, false);
-    const k = gl.height / drawnH, y0 = Math.max(0, f.top - f.at - AHEAD_M), y1 = Math.min(drawnH, f.top - f.at + f.h + AHEAD_M);
-    const sy = Math.round(y0 * k), sh = Math.round((y1 - y0) * k);
-    if (sh < 2) return;
-    if (!aheadCv) { aheadCv = document.createElement('canvas'); aheadCv.setAttribute('aria-hidden', 'true'); aheadCv.style.cssText = 'position:absolute;left:0;width:100%;display:none'; paintingEl.appendChild(aheadCv); }
-    aheadCv.width = gl.width; aheadCv.height = sh;
-    aheadCv.getContext('2d').drawImage(gl, 0, sy, gl.width, sh, 0, 0, gl.width, sh);
-    aheadCv.style.top = Math.round(f.at + y0) + 'px'; aheadCv.style.height = Math.round(y1 - y0) + 'px';
-    aheadKey = key;
-  }
-  function setRide() {
-    const f = ngeo && ngeo.first;
-    const on = mode === 'narrow' && !!ngeo && scrollY > 1 && (f ? scrollY < f.at : ngeo.top + ngeo.h - scrollY > 0);
-    if (on === heroRide) return on;
-    heroRide = on;
-    const st = paintingEl.style;
-    if (on) {
-      if (f) drawAhead();
-      if (!drawnTop || !drawnH) paintAs(resolve('hero', narrowLayout('hero')), 0, true);
-      // (its height in px, as drawn, so the phone's toolbars coming and going don't stretch it)
-      st.position = 'absolute'; st.bottom = 'auto'; st.height = drawnH + 'px';
-      if (aheadCv) aheadCv.style.display = f ? 'block' : 'none';
-    } else {
-      st.position = st.bottom = st.height = '';
-      if (aheadCv) aheadCv.style.display = 'none';
-      // (the camera is where the ride ends: at the top, or arrived at the first project)
-      if (cur) { cur = targetState(); vel = cur.map(() => 0); }
-      needs = true; needsAll = true;
-    }
-    return on;
-  }
+  let mode = '';
   function setMode() {
     const m = wideMQ.matches ? 'wide' : 'narrow';
     if (m === mode) return;
@@ -1868,17 +1871,21 @@ function main() {
   }
   setMode();
   wideMQ.addEventListener('change', setMode);
-  addEventListener('resize', () => { geo = null; ngeo = null; needsAll = true; wake(); });
+  // (narrow: a phone's browser bars coming and going change only the window's
+  // height, not the painting's (it's as tall as the screen with them hidden) nor
+  // the page's layout, so that's not a resize here; nor, where the painting's
+  // height follows the window's, is a change of less than BAR_H)
+  const lvh = window.CSS && CSS.supports && CSS.supports('height', '1lvh'), BAR_H = 160;
+  addEventListener('resize', () => {
+    if (mode === 'narrow' && ngeo && innerWidth === ngeo.vw) {
+      const dh = Math.abs((paintingEl.clientHeight || innerHeight) - ngeo.vh);
+      if (dh < 1 || (!lvh && dh < BAR_H)) return;
+    }
+    geo = null; ngeo = null; needsAll = true; wake();
+  });
   addEventListener('scroll', () => {
-    // (while the first screen rides with the page, a scroll changes nothing in the painting:
-    // the loop only checks whether the camera should start its walk to the next section)
-    const was = heroRide;
-    if (mode === 'narrow' && !ngeo) nMeasure();
-    const on = setRide();
-    if (on && was) startQuiet();
-    // (the ride over, the painting is fixed again: drawn now, in the same frame, so it doesn't jump)
-    else if (was && !on) { frame(performance.now()); wake(); }
-    else wake();
+    if (mode === 'narrow') scrollT = performance.now();
+    wake();
     if (mode === 'wide') clipPainting(); kick();
   }, { passive: true });
   if (document.fonts) document.fonts.ready.then(() => { geo = null; ngeo = null; wake(); });
@@ -1900,8 +1907,6 @@ function main() {
     finally { if (busy || needs || ambientOn) requestAnimationFrame(loop); else { running = false; releaseKeep(); } }
   }
   function start() { if (running || document.hidden) return; running = true; needs = true; requestAnimationFrame(loop); }
-  // (the loop, without asking for a redraw: it draws only if something changed)
-  function startQuiet() { if (running || document.hidden) return; running = true; requestAnimationFrame(loop); }
   // If animation frames stop coming while the page is still shown (some
   // embedded or occluded views pause them), a scroll still walks the camera
   // to its place, on a timer, until it settles.
