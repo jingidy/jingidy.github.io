@@ -659,8 +659,8 @@
     if (shots[key]) Viewer.open(key, shots[key].btn);
   });
 
-  /* The intake form is sent through Netlify Forms (the form named "contact"),
-     which emails Jing each inquiry. It asks for the three things Jing needs to
+  /* The intake form is sent through Web3Forms, which emails Jing each inquiry
+     (Reply-To is the visitor's email). It asks for the three things Jing needs to
      reply (a name, an email and a few sentences), says plainly what's missing
      under the field itself, and otherwise sends it without leaving the page. */
   var form = document.querySelector('[data-intake]');
@@ -713,17 +713,18 @@
       btn.disabled = true;
       note.textContent = 'Sending…';
       // the email's subject, from work-with-me.toml's pattern, with who wrote and what
-      // they picked filled in (Netlify reads the "subject" field)
+      // they picked filled in (Web3Forms reads the "subject" field)
       var subj = form.elements.subject, picked = form.querySelector('input[name="need"]:checked');
       var what = picked && picked.closest('label') ? picked.closest('label').textContent.trim() : '';
       if (subj && subj.dataset.subject) subj.value = subj.dataset.subject
         .replace(/\{name\}/g, form.elements.name.value.trim()).replace(/\{need\}/g, what);
-      fetch('/', {
+      fetch(form.action, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams(new FormData(form)).toString()
-      }).then(function (r) {
-        if (!r.ok) throw new Error(r.status);
+        headers: { Accept: 'application/json' },
+        body: new FormData(form)
+      }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || !j.success) throw new Error(r.status);
+      }); }).then(function () {
         form.reset();
         form.dispatchEvent(new Event('change'));  // repaint the chosen answer
         note.textContent = 'Thanks, it’s sent. I’ll reply by email soon.';

@@ -343,10 +343,11 @@
   </header>
 
   <div class="slot slot--tea" data-slot="tea" data-view="tea" role="img" aria-label="Two cups of tea on the table"></div>
-  <form class="intake" id="get-in-touch" data-view="tea" data-intake novalidate name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field">
-    <input type="hidden" name="form-name" value="contact">
-    <input type="hidden" name="subject" value="Getting in touch with Jing Jin" data-subject="{name} and Jing Jin: {need}" data-remove-prefix>
-    <p hidden><label>Leave this empty: <input name="bot-field" tabindex="-1" autocomplete="off"></label></p>
+  <!-- sent through Web3Forms, which emails Jing; the access key isn't a secret -->
+  <form class="intake" id="get-in-touch" data-view="tea" data-intake novalidate action="https://api.web3forms.com/submit" method="POST">
+    <input type="hidden" name="access_key" value="2703e8f0-4327-4cad-81a5-f9ac3c91ee03">
+    <input type="hidden" name="subject" value="Getting in touch with Jing Jin" data-subject="{name} and Jing Jin: {need}">
+    <p hidden><label>Leave this unticked: <input type="checkbox" name="botcheck" tabindex="-1" autocomplete="off"></label></p>
     <h3 class="intake__h">Get in touch</h3>
     <fieldset class="picks">
       <legend>What do you need?</legend>
