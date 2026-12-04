@@ -688,6 +688,14 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
 .slot .vcue--in { display: none; }
 .gl .slot:not(.slot--hero) .vcue--in { display: block; }
 
+/* While the sheet is open the page behind it can't scroll at all: not by a
+   finger, keys or a wheel (the sheet's own parts still scroll), so on close
+   the page and the painting are where they were. The scrollbar's room is
+   kept, so nothing shifts; the body stops clipping sideways so the header
+   stays stuck (the root clips instead). */
+html.is-viewing { overflow: hidden; scrollbar-gutter: stable; }
+html.is-viewing body { overflow: visible; }
+
 /* the sheet: the picture, large, on the left; the project's map on the right */
 .viewer {
   --th: 64px;                  /* a print's height in the map: set by site.js so the whole map fits */

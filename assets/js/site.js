@@ -1012,7 +1012,7 @@
   document.addEventListener('focusin', function (e) { var c = wetTarget(e.target); if (c && e.target.matches(':focus-visible')) c.key(); });
   if (form) form.addEventListener('change', function () { run(); });
 
-  /* The first screen's quotes: one at a time, each for a few seconds, then
+  /* The first screen's quotes: one at a time, each for 4.5 seconds, then
      the next fades in over it. Underneath, which one of how many, with
      buttons to step back and on (a step starts its time afresh). It holds
      while pointed at or focused, and with reduced motion they simply stack,
@@ -1020,7 +1020,7 @@
   (function () {
     var list = document.querySelector('.hero__recs'), recs = list ? list.children : [];
     if (recs.length < 2 || still.matches) return;
-    var HOLD = 6500, n = recs.length, on = 0, ran = 0, held = false;
+    var HOLD = 4500, n = recs.length, on = 0, ran = 0, held = false;
     var arrow = function (d) { return '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'; };
     var nav = document.createElement('div'); nav.className = 'recs__nav';
     nav.innerHTML = '<button type="button" aria-label="Previous quote">' + arrow('M8.5 3 4.5 7l4 4') + '</button>' +
