@@ -462,18 +462,15 @@ main, .top { position: relative; z-index: 1; }
    on a clear window (.slot) onto the painting, and as the section comes up
    the camera walks to its object or print, framed in that window
    (table.js). The words sit on frosted glass whose edges melt into the
-   painting, so they stay readable. The first screen's window holds a still
-   of the painting from the first frame. */
+   painting, so they stay readable. The first screen's window holds a poster
+   of the painting until its first frame is drawn. */
 @media (max-width: 899px) {
   .slot.slot--hero { display: block; position: relative; margin: 0 calc(var(--gut) * -1) 6px; aspect-ratio: 5 / 4; }
   .slot__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; max-width: none; }
   .gl .painting { display: block; visibility: hidden; }
   .gl-ready .painting { visibility: visible; }
   .gl-ready .slot__poster { visibility: hidden; }
-  /* (once you scroll, the first screen's window shows its still, which scrolls with the page: table.js) */
-  .gl-ready .slot--hero.is-still:not(.has-still) .slot__poster { visibility: visible; }
-  .slot__still { position: absolute; left: 0; top: 0; width: 100%; height: calc(100% + 40px); visibility: hidden; }   /* (40px: STILL_BELOW in table.js) */
-  .gl-ready .slot--hero.is-still.has-still .slot__still { visibility: visible; }
+  /* (once you scroll, the painting itself scrolls with the page, paused, until the first screen's window is gone: table.js) */
   .gl .slot:not(.slot--hero) { display: block; position: relative; height: var(--win); margin: 0 calc(var(--gut) * -1); }
   .gl .print { display: none; }
 
@@ -862,6 +859,9 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
   .vsec__row {
     flex-wrap: nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
     padding: 2px calc(var(--gut) - 5px); scroll-padding-inline: var(--gut); touch-action: pan-x pan-y;
+    /* (it scrolls sideways only: a tapped print's water spills past it, and
+       must not make the row scroll up and down, cutting the prints off) */
+    overflow-y: hidden;
   }
   .vsec__row::-webkit-scrollbar { display: none; }
   .viewer__about { order: 5; padding: 12px var(--gut) max(28px, env(safe-area-inset-bottom)); }

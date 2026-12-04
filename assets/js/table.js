@@ -305,7 +305,7 @@ function main() {
   });
 
   // The live painting is only revealed once a frame has been drawn with every
-  // screenshot in it, so a phone never swaps its still for a table of blank prints.
+  // screenshot in it, so a phone never swaps its poster for a table of blank prints.
   let pending = 0;
   const ready = () => {
     if (--pending > 0) return;
@@ -1663,8 +1663,9 @@ function main() {
     if (hovered && Math.max(heroWeight, endWeight) < 0.5 && !hoverByFocus) hovered = null;
     if (settlePrints(dt, VIEWS[activeView] && VIEWS[activeView].read ? activeView : '')) moving = true;
     // the light keeps moving while it's on the table
-    // (narrow, first screen: the light holds still while its still is shown)
-    const dv = dappleFor(heroRide ? 1 : heroWeight, endWeight);
+    // (narrow, first screen: the light holds still while the painting rides with the page)
+    // (a view drawn ahead gets the light it will have: the first screen's, or none)
+    const dv = snap ? dappleFor(snap.top ? 1 : 0, 0) : dappleFor(heroRide ? 1 : heroWeight, endWeight);
     if (Math.abs(dv - dap.uDap.value) > 1e-3) moving = true;
     setDap(dv);
     const alive = !reduce && dv > 0.002;
@@ -1678,8 +1679,11 @@ function main() {
     // the phone's video) is drawn at a film-like rate.
     const ambient = alive || !mp.video.paused;
     ambientOn = ambient;
-    // (while the first screen's still is shown, the hidden painting isn't redrawn for the light)
-    const due = moving || needs || (ambient && !heroRide && now - gov.lastDraw >= 1000 / Q.ambientFps - 4);
+    // (while the first screen rides with the page, nothing is drawn: the
+    // painting is paused where it lies, except when it's first laid there)
+    if (heroRide && !snap) { needs = false; ambientOn = false; return moving; }
+    if (snap) { cur = snap.state.slice(); vel = cur.map(() => 0); }
+    const due = moving || needs || !!snap || (ambient && now - gov.lastDraw >= 1000 / Q.ambientFps - 4);
     if (due) {
       // reading a print gets a sharper render (capped)
       // (never below one pixel per CSS pixel, so the watercolor edge never shows pixels)
@@ -1705,8 +1709,10 @@ function main() {
         // narrow: the words sit on frosted glass over the painting, so it needs no cut-outs;
         // a phone gets a finer brush, and the first screen's wash runs off its right edge only
         post.uniforms.uCutB.value.set(9, 9, 9, 9); post.uniforms.uTxt.value.forEach(v => v.set(9, 9, 9, 9));
-        // (a tablet's first screen: the wash keeps clear of the title's lines, wherever they've scrolled to)
-        if (ngeo && ngeo.tab) ngeo.tl.forEach((q, k) => post.uniforms.uTxt.value[k].set(-1, 1 - (q[3] - scrollY) / h, q[2] / w, 1 - (q[1] - scrollY) / h));
+        // (a tablet's first screen: the wash keeps clear of the title's lines, wherever they've
+        // scrolled to; or where they are for a view drawn ahead, snap.sy)
+        const sy = snap ? snap.sy : scrollY;
+        if (ngeo && ngeo.tab) ngeo.tl.forEach((q, k) => post.uniforms.uTxt.value[k].set(-1, 1 - (q[3] - sy) / h, q[2] / w, 1 - (q[1] - sy) / h));
         // (and comes in close under them, so the scene starts right under the title)
         post.uniforms.uGap.value = ngeo && ngeo.tab ? -10 : 36;
         post.uniforms.uK.value = Math.min(1, Math.max(0.55, w / 720));
@@ -1715,7 +1721,8 @@ function main() {
       }
       // (a frame of the gentle motion alone redraws only what moves: postLive)
       draw(cur, w, h, dpr, visible(cur), !moving && !needs);
-      restY = mode === 'narrow' && scrollY <= 1 ? scrollY : -1;
+      // (what's drawn is the first screen as it lies at the top of the page)
+      drawnTop = snap ? snap.top : mode === 'narrow' && scrollY <= 1; drawnH = h;
       if (mode === 'wide') placeNotes();
       placeCue();
       needs = false;
@@ -1765,7 +1772,13 @@ function main() {
     // (a tablet: the title's lines, in page px, which the first screen's wash comes up beside)
     const tab = innerWidth >= 600;
     const tl = tab ? titleLines.map(el => { const r = inkRect(el); return [r[0] - 6, r[1] - 6 + scrollY, r[2] + 6, r[3] + 6 + scrollY]; }) : [];
-    ngeo = { top, h, win: Math.min(0.9, Math.max(0.3, (wh || vh * 0.62) / vh)), tab, tl };
+    const win = Math.min(0.9, Math.max(0.3, (wh || vh * 0.62) / vh));
+    // (the first project: where its window is, in page px, and the scroll at
+    // which the camera has arrived at it, its window centred: see targetState)
+    const b1 = blocks[1], s1 = b1 && b1.querySelector('.slot'), r1 = s1 ? s1.getBoundingClientRect() : null;
+    const first = r1 && r1.height > 10 ? { view: b1.dataset.view, top: r1.top + scrollY, h: r1.height,
+      at: b1.getBoundingClientRect().top + scrollY - vh * Math.max(0.05, 0.5 - win / 2) } : null;
+    ngeo = { top, h, win, tab, tl, first };
   }
   function narrowLayout(name) {
     if (!ngeo) nMeasure();
@@ -1793,37 +1806,53 @@ function main() {
 
   /* ---------------- mode switching and the loop ---------------- */
   let mode = '', heroRide = false;
-  // Narrow screens, first screen: once you scroll, its window shows its still (the
-  // poster, the same view as the live painting) for as long as any of the window is
-  // on screen. The still scrolls with the page like any picture, so nothing is
-  // redrawn as you scroll and the painting doesn't stay pinned behind the words.
-  // At the very top, and once the window is gone, the live painting shows as before.
-  // The still is the live painting's own last frame at rest, copied from the
-  // window it showed in, so it matches on any screen (the poster image, made
-  // for phones, is only a fallback before there's been a frame at rest).
-  const heroSlotEl = document.querySelector('.slot--hero');
-  // (it runs on a little past the window's foot, under the ragged top edge of the words' sheet below it)
-  const STILL_BELOW = 40;
-  let restY = -1, stillCv = null, stillOk = false;
-  function snapStill() {
-    if (restY < 0) return;   // the last frame wasn't at rest: keep the still from before, if any
-    const gl = renderer && renderer.domElement, pr = paintingEl.getBoundingClientRect(), sr = heroSlotEl.getBoundingClientRect();
-    if (!gl || !pr.width || !sr.width) return;
-    const k = gl.width / pr.width, top = sr.top + scrollY - restY - pr.top;
-    const sx = Math.round((sr.left - pr.left) * k), sy = Math.round(top * k), sw = Math.round(sr.width * k), sh = Math.round((sr.height + STILL_BELOW) * k);
-    if (sx < 0 || sy < 0 || sx + sw > gl.width || sy + sh > gl.height) return;
-    if (!stillCv) { stillCv = document.createElement('canvas'); stillCv.className = 'slot__still'; stillCv.setAttribute('aria-hidden', 'true'); heroSlotEl.appendChild(stillCv); }
-    if (stillCv.width !== sw || stillCv.height !== sh) { stillCv.width = sw; stillCv.height = sh; }
-    stillCv.getContext('2d').drawImage(gl, sx, sy, sw, sh, 0, 0, sw, sh);
-    stillOk = true;
+  // Narrow screens, first screen: once you scroll, the painting itself scrolls
+  // with the page, paused, as the first screen's picture: it stops being fixed
+  // and lies on the page where the top of the page is, so the browser moves it
+  // like any picture and nothing is drawn as you scroll. The first project's
+  // window, coming up under it, shows that project's view as the camera will
+  // find it (drawn once ahead and laid behind the words at that window, so the
+  // sheets' edges lie over it as they do over the painting). This lasts until
+  // the camera would have arrived at the first project, its window centred;
+  // then the painting is fixed again and drawn there, the same picture. At the
+  // very top it's fixed again too. (Each picture is drawn once as the ride
+  // starts, if it isn't already what's there.)
+  const AHEAD_M = 40;   // (the first project's picture runs this far past its window, under the sheets)
+  let drawnTop = false, drawnH = 0, snap = null, aheadCv = null, aheadKey = '';
+  function paintAs(state, sy, top) { snap = { state, sy, top }; needs = true; needsAll = true; try { frame(performance.now()); } finally { snap = null; } }
+  function drawAhead() {
+    const f = ngeo.first, gl = renderer && renderer.domElement;
+    const key = innerWidth + 'x' + innerHeight + ':' + Math.round(f.top) + ':' + Math.round(f.at);
+    if (aheadKey === key || !gl) return;
+    // the first project's view, as it is when its window is centred (scrolled to f.at)
+    paintAs(resolve(f.view, narrowLayout(f.view, 0)), f.at, false);
+    const k = gl.height / drawnH, y0 = Math.max(0, f.top - f.at - AHEAD_M), y1 = Math.min(drawnH, f.top - f.at + f.h + AHEAD_M);
+    const sy = Math.round(y0 * k), sh = Math.round((y1 - y0) * k);
+    if (sh < 2) return;
+    if (!aheadCv) { aheadCv = document.createElement('canvas'); aheadCv.setAttribute('aria-hidden', 'true'); aheadCv.style.cssText = 'position:absolute;left:0;width:100%;display:none'; paintingEl.appendChild(aheadCv); }
+    aheadCv.width = gl.width; aheadCv.height = sh;
+    aheadCv.getContext('2d').drawImage(gl, 0, sy, gl.width, sh, 0, 0, gl.width, sh);
+    aheadCv.style.top = Math.round(f.at + y0) + 'px'; aheadCv.style.height = Math.round(y1 - y0) + 'px';
+    aheadKey = key;
   }
   function setRide() {
-    const on = mode === 'narrow' && !!ngeo && scrollY > 1 && ngeo.top + ngeo.h - scrollY > 0;
-    if (on !== heroRide) {
-      if (on && heroSlotEl) snapStill();
-      heroRide = on;
-      if (heroSlotEl) { heroSlotEl.classList.toggle('is-still', on); heroSlotEl.classList.toggle('has-still', stillOk); }
-      if (!on) needs = true;
+    const f = ngeo && ngeo.first;
+    const on = mode === 'narrow' && !!ngeo && scrollY > 1 && (f ? scrollY < f.at : ngeo.top + ngeo.h - scrollY > 0);
+    if (on === heroRide) return on;
+    heroRide = on;
+    const st = paintingEl.style;
+    if (on) {
+      if (f) drawAhead();
+      if (!drawnTop || !drawnH) paintAs(resolve('hero', narrowLayout('hero')), 0, true);
+      // (its height in px, as drawn, so the phone's toolbars coming and going don't stretch it)
+      st.position = 'absolute'; st.bottom = 'auto'; st.height = drawnH + 'px';
+      if (aheadCv) aheadCv.style.display = f ? 'block' : 'none';
+    } else {
+      st.position = st.bottom = st.height = '';
+      if (aheadCv) aheadCv.style.display = 'none';
+      // (the camera is where the ride ends: at the top, or arrived at the first project)
+      if (cur) { cur = targetState(); vel = cur.map(() => 0); }
+      needs = true; needsAll = true;
     }
     return on;
   }
@@ -1839,13 +1868,17 @@ function main() {
   }
   setMode();
   wideMQ.addEventListener('change', setMode);
-  addEventListener('resize', () => { geo = null; ngeo = null; needsAll = true; stillOk = false; wake(); });
+  addEventListener('resize', () => { geo = null; ngeo = null; needsAll = true; wake(); });
   addEventListener('scroll', () => {
-    // (while the first screen's still is shown, a scroll changes nothing in the painting:
+    // (while the first screen rides with the page, a scroll changes nothing in the painting:
     // the loop only checks whether the camera should start its walk to the next section)
     const was = heroRide;
     if (mode === 'narrow' && !ngeo) nMeasure();
-    if (setRide() && was) startQuiet(); else wake();
+    const on = setRide();
+    if (on && was) startQuiet();
+    // (the ride over, the painting is fixed again: drawn now, in the same frame, so it doesn't jump)
+    else if (was && !on) { frame(performance.now()); wake(); }
+    else wake();
     if (mode === 'wide') clipPainting(); kick();
   }, { passive: true });
   if (document.fonts) document.fonts.ready.then(() => { geo = null; ngeo = null; wake(); });

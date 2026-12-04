@@ -915,13 +915,19 @@
     { sel: '.on-table a', host: function (a) { var p = a.firstElementChild; return p && getComputedStyle(p).display === 'contents' ? a : null; }, spill: [10, 7], wob: 3 },
     { sel: '.vclose:not(.vzoom__x)', spill: [8, 6] },
     { sel: '.recs__nav button, .vround:not(.vplay):not(.vzoomin)', spill: [4, 4], inset: 6, drop: true, wob: 2 },
-    { sel: '.vthumb', spill: [5, 5], drop: true, wob: 3 }
+    // (a print in a row that scrolls sideways, on a phone: a smaller pool, round
+    // its picture, whose canvas stays inside the row, so the row never gets
+    // room to scroll up and down or past its ends; pad: its room, [x, y] px)
+    { sel: '.vthumb', spill: [5, 5], drop: true, wob: 3,
+      inRow: { spill: [3, 1.5], inset: 5, wob: 1.5, pad: [10, 7] } }
   ];
   var nWet = 0;
   // room round the words for the pool, its lobes and its run: never cut off by its canvas
-  function pad(w, k) { return Math.ceil(w.spill[k] + (w.spill[0] + w.spill[1]) * 1.6 + 6); }
+  function pad(w, k) { return w.pad ? w.pad[k] : Math.ceil(w.spill[k] + (w.spill[0] + w.spill[1]) * 1.6 + 6); }
   function watered(el, w) {
     if (el._water !== undefined) return el._water;
+    var row = w.inRow && el.parentNode && el.parentNode.parentNode;
+    if (row && getComputedStyle(row).overflowX === 'auto') w = Object.assign({}, w, w.inRow);
     var host = !w.host ? el : typeof w.host === 'function' ? w.host(el) : el.querySelector(w.host);
     el._water = host ? wetter(el, host, 'water', WATER, seedOf(nWet++, 17), 0,
       { water: true, padX: pad(w, 0), padY: pad(w, 1), spill: w.spill, inset: w.inset, drop: w.drop, wob: w.wob, dur: 0.32 }) : null;
