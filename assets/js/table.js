@@ -1696,6 +1696,7 @@ function main() {
         setCuts();
         post.uniforms.uK.value = 1;
         post.uniforms.uOrg.value.y = 1;
+        post.uniforms.uGap.value = 36;
         post.uniforms.uHB.value.fromArray(geo.hb);
         post.uniforms.uFB.value.fromArray(geo.fb);
         // (never on the first screen)
@@ -1706,6 +1707,8 @@ function main() {
         post.uniforms.uCutB.value.set(9, 9, 9, 9); post.uniforms.uTxt.value.forEach(v => v.set(9, 9, 9, 9));
         // (a tablet's first screen: the wash keeps clear of the title's lines, wherever they've scrolled to)
         if (ngeo && ngeo.tab) ngeo.tl.forEach((q, k) => post.uniforms.uTxt.value[k].set(-1, 1 - (q[3] - scrollY) / h, q[2] / w, 1 - (q[1] - scrollY) / h));
+        // (and comes in close under them, so the scene starts right under the title)
+        post.uniforms.uGap.value = ngeo && ngeo.tab ? -10 : 36;
         post.uniforms.uK.value = Math.min(1, Math.max(0.55, w / 720));
         post.uniforms.uOrg.value.y = 0;
         post.uniforms.uEnd.value = 0;
@@ -1771,9 +1774,11 @@ function main() {
       // A tablet is wide enough that the table in its window left its
       // objects small. Here the camera comes closer, so they're larger and
       // spread down into the bottom right, and the wash rises up beside the
-      // title, flowing round the words (uTxt, in frame()).
-      const T = (ngeo.tl[0][1] + ngeo.tl[0][3]) / 2 / vh, B = (ngeo.top + ngeo.h) / vh, H = B - T;
-      return { aspect, cssW: vw, cssH: vh, fx: 0.55, fy: T + H * 0.55, fw: 0.92, fh: H * 0.9, vig: [0.54, 1 - (T + H * 0.5), 0.5, H * 0.5], view: 'heroTab' };
+      // title from its top line, flowing round the words (uTxt, in frame()).
+      // The scene sits right of centre, more so the wider the screen, so the
+      // vase stands clear of the title's first line instead of under it.
+      const T = ngeo.tl[0][1] / vh, B = (ngeo.top + ngeo.h) / vh, H = B - T;
+      return { aspect, cssW: vw, cssH: vh, fx: Math.min(0.63, 0.5 + 0.14 * aspect), fy: T + H * 0.62, fw: 0.78, fh: H, vig: [0.54, 1 - (T + H * 0.5), 0.52, H * 0.56], view: 'heroTab' };
     }
     if (name === 'hero') {
       const T = ngeo.top / vh, H = ngeo.h / vh;

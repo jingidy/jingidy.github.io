@@ -466,7 +466,14 @@
      pushes the pigment aside into a paler bloom with a cauliflower edge
      and a dark ring (a back-run). Granular, mottled, never flat.
      The canvas is the button's own box (masked to its wash in CSS).
-     draw(t, ox, oy): t seconds after it touched, at (ox, oy) in CSS px. */
+     draw(t, ox, oy): t seconds after it touched, at (ox, oy) in CSS px.
+     o.water: no pigment, only clear water. It runs from where it touched
+     into a loose pool of its own shape round o.inner (the words' box,
+     [x, y, w, h] in the canvas), spilling about o.spill ([x, y] px) past
+     it and furthest toward where it went in, its outline wandering in
+     lobes and o.wob px of ripple: the paper darkens a shade, its grain
+     rises, and the pool's edge dries to a faint darker tide line. o.col is
+     a neutral paper shadow. */
   function floodHover(w, h, o) {
     o = o || {};
     var r = rng(o.seed || 1), D = DPR, W = Math.max(1, Math.ceil(w * D)), H = Math.max(1, Math.ceil(h * D));
@@ -477,11 +484,40 @@
     var dur = o.dur || 0.2, BR = h * 0.62;
     // the rim, worked out once. o.blot: no shape to fill, just a round-ish
     // spot of pigment (o.blot px across its middle) where it went in
-    var rim = new Float32Array(W * H), blot = o.blot || 0;
-    if (!blot) for (var y = 0; y < H; y++) for (var x = 0; x < W; x++)
+    var rim = new Float32Array(W * H), blot = o.blot || 0, water = !!o.water, wob = o.wob == null ? 4 : o.wob;
+    if (!blot && !water) for (var y = 0; y < H; y++) for (var x = 0; x < W; x++)
       rim[y * W + x] = 1 - smooth(0, 6, -sdRound(x / D, y / D, m, m, w - 2 * m, h - 2 * m, rad));
+    var base = o.alpha || 0.055, pool = null, poolAt = '';
+    var inn = o.inner || [m, m, w - 2 * m, h - 2 * m], sp = o.spill || [8, 6];
+    var ph = [r() * 6.28, r() * 6.28, r() * 6.28, r() * 6.28];
+    // water: the pool's shape for water let in at (ox, oy), as how far inside
+    // it each pixel is (px). An ellipse round the words, swollen in lobes and
+    // toward where it went in, its edge rippled, kept clear of the canvas's edge
+    function poolFor(ox, oy) {
+      var key = Math.round(ox) + ',' + Math.round(oy);
+      if (pool && poolAt === key) return pool;
+      pool = rim; poolAt = key;
+      var mx = inn[0] + inn[2] / 2, my = inn[1] + inn[3] / 2;
+      var cl = function (v, k) { return Math.max(-k, Math.min(k, v)); };
+      var cx = mx + cl((ox - mx) * 0.3, sp[0] * 0.35), cy = my + cl((oy - my) * 0.3, sp[1] * 0.35);
+      var ax = inn[2] / 2 + sp[0], ay = inn[3] / 2 + sp[1], L = (sp[0] + sp[1]) / 2;
+      var te = Math.atan2((oy - cy) / ay, (ox - cx) / ax);
+      for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+        var j0 = y * W + x, X = x / D, Y = y / D, dx = (X - cx) / ax, dy = (Y - cy) / ay;
+        var q = Math.hypot(dx, dy) || 1e-4, th = Math.atan2(dy, dx), lean = Math.max(0, Math.cos(th - te));
+        // px inside the ellipse (which runs o.spill past the words), then
+        // lobes and the run toward where it went in, in px of the spill
+        // (it runs out further than it pulls in, so the words stay under it)
+        var lb = 0.45 * Math.sin(2 * th + ph[0]) + 0.3 * Math.sin(3 * th + ph[1]) + 0.15 * Math.sin(5 * th + ph[2]);
+        var lobes = L * ((lb > 0 ? lb * 1.3 : lb * 0.3) + 1.6 * lean * lean);
+        var e = (1 - q) / (Math.hypot(dx / ax, dy / ay) / q) + lobes + (mo[j0] - 0.5) * wob * 1.4 + (n1[j0] - 0.5) * wob * 0.7;
+        rim[j0] = Math.min(e, Math.min(X, Y, w - X, h - Y) - 3);
+      }
+      return pool;
+    }
     function draw(t, ox, oy) {
       if (blot) { ox = Math.min(Math.max(ox, blot + 4), w - blot - 4); oy = Math.min(Math.max(oy, blot + 4), h - blot - 4); }
+      if (water) { ox = Math.min(Math.max(ox, inn[0]), inn[0] + inn[2]); oy = Math.min(Math.max(oy, inn[1]), inn[1] + inn[3]); poolFor(ox, oy); }
       var far = blot || Math.max(Math.hypot(ox, oy), Math.hypot(w - ox, oy), Math.hypot(ox, h - oy), Math.hypot(w - ox, h - oy)) + 18;
       var u = Math.min(1, Math.max(0, t / dur)), R = far * (1 - Math.pow(1 - u, 2.2));
       var amp = (blot ? 6 : 16) * Math.min(1, R / 40);
@@ -490,6 +526,14 @@
         for (var qx = 0; qx < W; qx++) {
           var j = py * W + qx, o4 = j * 4, xx = qx / D;
           var s = R + (n1[j] - 0.5) * amp + (n2[j] - 0.5) * 5 - Math.hypot(xx - ox, yy - oy);
+          if (water) {
+            var e = pool[j], f = Math.min(s, e);
+            if (f < -1.2) { px[o4 + 3] = 0; continue; }
+            var front = (1 - smooth(0, 6, s)) * (1 - u), edge = (1 - smooth(0, 2.2, e)) * smooth(0.4, 1, u);
+            var aw = smooth(-0.7, 0.7, f) * (base * (1 + (mo[j] - 0.5) * 0.8) + base * 2.2 * Math.max(front, edge)) * (0.5 + 0.6 * n2[j] + 0.5 * gr[j]);
+            px[o4] = col[0]; px[o4 + 1] = col[1]; px[o4 + 2] = col[2]; px[o4 + 3] = Math.min(255, aw * 255);
+            continue;
+          }
           if (s < -1.2) { px[o4 + 3] = 0; continue; }
           var inside = smooth(-1.2, 1.2, s), tide = 1 - smooth(0, 7, s) * (1 - 0.25 * u);
           var a = inside * (0.46 + 0.3 * tide + 0.24 * rim[j] + (mo[j] - 0.5) * 0.32) * (0.72 + 0.56 * gr[j]);

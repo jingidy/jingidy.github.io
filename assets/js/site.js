@@ -4,7 +4,7 @@
   /* The navigation stays with you. At the top of the page it sits as it is;
      once you scroll, it docks to the top of the screen, still on its pill
      of frosted glass, and the section you're in is marked with the page's
-     gold highlight. */
+     mint highlight. */
   var top = document.querySelector('.top'), nav = top && top.querySelector('.top__nav');
   if (top && nav) {
     var stuck = false, lift = '';
@@ -188,8 +188,8 @@
   var narrow = matchMedia('(max-width: 899px)');
   var esc = function (t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
 
-  // the viewer's own washes, painted once (a plain flat colour until then)
-  var GOLD = [150, 220, 184];   // GOLD: the mint highlight
+  // the viewer's own washes for its controls on glass, painted once (a plain flat colour until then)
+  var MINT = [150, 220, 184];   // the mint highlight
   function wash(el, prop, canvas) {
     if (!canvas || !canvas.toBlob) return;
     canvas.toBlob(function (b) {
@@ -203,9 +203,8 @@
   function paintOnce() {
     if (painted || !P0 || !P0.pillWash) return; painted = true;
     try {
-      wash(vw, '--v-gold', P0.pillWash(60, 60, GOLD, { seed: 711, margin: 4, radius: 26, layers: 18, alpha: 0.12 }));
-      wash(vw, '--v-thumb', P0.pillWash(110, 84, GOLD, { seed: 717, margin: 4, radius: 12, layers: 16, alpha: 0.1 }));
-      wash(vw, '--v-link', P0.brushStroke(160, 18, GOLD, { seed: 715, th: 15, alpha: 0.6, layers: 3, bow: 1 }));
+      wash(vw, '--v-gold', P0.pillWash(60, 60, MINT, { seed: 711, margin: 4, radius: 26, layers: 18, alpha: 0.12 }));
+      wash(vw, '--v-link', P0.brushStroke(160, 18, MINT, { seed: 715, th: 15, alpha: 0.6, layers: 3, bow: 1 }));
     } catch (e) {}
   }
 
@@ -599,7 +598,7 @@
      enlarged is marked up: four ink crop marks drawn round its corners as
      the camera comes in on it, and under it a short label, "See N
      images", with the same marks in its icon. Pointed at, the marks open
-     out a little and the gold highlight brushes in under the label. In the
+     out a little and the mint highlight brushes in under the label. In the
      painting it follows the screenshot (table.js says where); on phones and
      tablets it marks the project's window onto the painting; without the
      3D table, the print. */
@@ -637,9 +636,9 @@
       again: function () { setTimeout(function () { place(last); }, 320); }
     };
   })();
-  // the label's stroke of gold, painted once the page is quiet
+  // the label's stroke of mint, painted once the page is quiet
   if (P0 && P0.brushStroke) (window.requestIdleCallback || function (f) { setTimeout(f, 200); })(function () {
-    try { wash(document.documentElement, '--v-cue', P0.brushStroke(200, 18, GOLD, { seed: 716, th: 15, alpha: 0.6, layers: 3, bow: 1 })); } catch (e) {}
+    try { wash(document.documentElement, '--v-cue', P0.brushStroke(200, 18, MINT, { seed: 716, th: 15, alpha: 0.6, layers: 3, bow: 1 })); } catch (e) {}
   });
   Object.keys(shots).forEach(function (key) {
     var piece = document.getElementById('work-' + key);
@@ -736,11 +735,11 @@
 
   /* The page's own watercolor, in the colours of the sunny painting. Buttons
      and chosen options are washes of vermilion (the chosen answer in Work
-     with me lies on a pale one), the form sits on a pale wash of the
-     sun's gold, rules are fine strokes of
+     with me lies on a pale one), the form sits on a pale wash of mint,
+     rules are fine strokes of
      diluted umber, and each section opens on a broad stroke of amber light. Each is
      painted once to its element's size (and again only if that size changes).
-     A few key words carry the page's one highlight, a stroke of the same gold.
+     A few key words carry the page's one highlight, a stroke of the same mint.
      Without JavaScript or canvas the page keeps plain, flat versions. */
   var P = window.Paint;
   if (!P || !P.pageWash || !window.URL || !HTMLCanvasElement.prototype.toBlob) return;
@@ -819,52 +818,130 @@
      the button's own wash). Let go, and it dries back. A tap floods it from
      the finger; keyboard focus floods it from its left. With reduced motion
      it simply appears, settled. */
-  // (the ghost buttons splash the same way, in mint, over a pill a little
-  // bigger than their words: padX, padY past each side)
   var still = matchMedia('(prefers-reduced-motion: reduce)');
-  function splash(sel, cls, col, padX, padY, margin, k) {
-  Array.prototype.forEach.call(document.querySelectorAll(sel), function (el, i) {
-    var box = document.createElement('span'); box.className = cls; box.setAttribute('aria-hidden', 'true');
-    el.appendChild(box);
+  // host: the element the wash is painted behind (el itself, or a part of it);
+  // o.padX, o.padY: how far past host's box it may spread
+  function wetter(el, host, cls, col, seed, margin, o) {
+    var padX = o.padX || 0, padY = o.padY || 0;
+    var box = document.createElement('span'); box.className = cls;
+    if (!o.water) box.setAttribute('aria-hidden', 'true');   // (the water's box is only a canvas: kept clear of the rules for a link's arrow)
+    host.appendChild(box);
     var fx = null, raf = 0, t0 = 0, ox = 0, oy = 0;
     // laid out for the button's size (and again only if that changes)
     function make() {
-      var w = Math.round(el.offsetWidth) + 2 * padX, h = Math.round(el.offsetHeight) + 2 * padY;
+      var w = Math.round(host.offsetWidth) + 2 * padX, h = Math.round(host.offsetHeight) + 2 * padY, inner = null;
+      if (o.water) {
+        // the water pools round the words (or a control's icon box, o.drop):
+        // its canvas is that box with room all round for the pool to spill
+        var hb = host.getBoundingClientRect(), tb = hb;
+        if (!o.drop) {   // (the words that show: not a hidden note for screen readers)
+          var rg = document.createRange(), l = 1e9, t = 1e9, rr = -1e9, bt = -1e9;
+          Array.prototype.forEach.call(host.childNodes, function (n) {
+            if (n === box || (n.matches && n.matches('.vh'))) return;
+            rg.selectNode(n);
+            Array.prototype.forEach.call(rg.getClientRects(), function (q) {
+              if (q.width < 1 || q.height < 1) return;
+              l = Math.min(l, q.left); t = Math.min(t, q.top); rr = Math.max(rr, q.right); bt = Math.max(bt, q.bottom);
+            });
+          });
+          if (rr > l) tb = { left: l, top: t, width: rr - l, height: bt - t };
+        }
+        var iw = Math.round(tb.width) - 2 * (o.inset || 0), ih = Math.round(tb.height) - 2 * (o.inset || 0);
+        w = iw + 2 * padX; h = ih + 2 * padY; inner = [padX, padY, iw, ih];
+        box.style.left = Math.round(tb.left - hb.left + (o.inset || 0) - padX) + 'px';
+        box.style.top = Math.round(tb.top - hb.top + (o.inset || 0) - padY) + 'px';
+        box.style.width = w + 'px'; box.style.height = h + 'px';
+      }
       if (w < 4 || h < 4) return null;
       if (fx && fx.key === w + 'x' + h) return fx;
-      fx = P.floodHover(w, h, { col: col, seed: seedOf(i, k), margin: margin, radius: h * 0.42, blot: padX ? 34 : 0 });
+      fx = P.floodHover(w, h, { col: col, seed: seed, margin: margin, radius: h * 0.42, water: o.water, inner: inner, spill: o.spill, wob: o.wob, dur: o.dur });
       fx.key = w + 'x' + h;
       box.textContent = ''; box.appendChild(fx.canvas);
       return fx;
     }
-    jobs.push(make);   // ready before it's first pointed at
     function play(now) {
       var t = (now - t0) / 1000;
       fx.draw(t, ox, oy);
-      if (t < fx.dur + 0.05 && el.classList.contains('is-wet')) raf = requestAnimationFrame(play);
+      if (t < fx.dur + 0.05 && host.classList.contains('is-wet')) raf = requestAnimationFrame(play);
     }
     function wet(x, y) {
-      if (!make() || el.classList.contains('is-wet')) return;
-      ox = x + padX; oy = y + padY;
-      el.classList.add('is-wet');
+      if (el.disabled || !make() || host.classList.contains('is-wet')) return;
+      ox = x; oy = y;   // (in the wash's own box)
+      host.classList.add('is-wet');
       cancelAnimationFrame(raf); clearTimeout(el._dry);
       if (still.matches) { fx.draw(9, ox, oy); return; }
       t0 = performance.now(); fx.draw(0, ox, oy);
       raf = requestAnimationFrame(play);
     }
-    function dry() { cancelAnimationFrame(raf); el.classList.remove('is-wet'); }
-    function at(e) { var b = el.getBoundingClientRect(); wet(e.clientX - b.left, e.clientY - b.top); }
+    function dry() { cancelAnimationFrame(raf); host.classList.remove('is-wet'); }
+    function at(e) { if (!make()) return; var b = box.getBoundingClientRect(); wet(e.clientX - b.left, e.clientY - b.top); }
+    function key() { if (make()) wet(padX + Math.min(24, (box.offsetWidth - 2 * padX) * 0.15), box.offsetHeight / 2); }
     el.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') at(e); });
     el.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') dry(); });
     el.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') at(e); });
     el.addEventListener('pointerup', function (e) { if (e.pointerType !== 'mouse') el._dry = setTimeout(dry, 260); });
     el.addEventListener('pointercancel', function (e) { if (e.pointerType !== 'mouse') dry(); });
-    el.addEventListener('focus', function () { if (el.matches(':focus-visible')) wet(Math.min(24, el.offsetWidth * 0.15), el.offsetHeight / 2); });
-    el.addEventListener('blur', dry);
-  });
+    el.addEventListener('focusin', function (e) { if (e.target.matches(':focus-visible')) key(); });
+    el.addEventListener('focusout', dry);
+    return { make: make, wet: wet, dry: dry, at: at, key: key };
   }
-  splash('.btn', 'btn__wet', PINK_DEEP, 0, 0, 5, 11);
-  splash('.link', 'link__wet', [70, 176, 124], 40, 24, 3, 13);
+  function splash(sel, cls, col, margin, k) {
+    Array.prototype.forEach.call(document.querySelectorAll(sel), function (el, i) {
+      jobs.push(wetter(el, el, cls, col, seedOf(i, k), margin, {}).make);   // ready before it's first pointed at
+    });
+  }
+  splash('.btn', 'btn__wet', PINK_DEEP, 5, 11);
+
+  /* Everything else you can point at on the paper is wetted with clear
+     water, no pigment: a text link (going somewhere) and the nav's links,
+     and the small controls (the quotes' arrows, the viewer's arrows and
+     thumbnails). It lands where the pointer came in and runs into a loose
+     pool of its own shape round the words (or the icon), spilling past
+     them, furthest the way it came in: the paper darkens a shade, its grain
+     rises, and the pool's edge dries to a faint tide line. Let go, and it
+     dries back. Taps and keyboard focus wet it the same way as a button's
+     flood. (What sits on frosted glass keeps the mint stroke instead.)
+     Each is set up the first time it's pointed at or focused, so the
+     viewer's controls, made later, are wetted too. */
+  var WATER = [24, 26, 34];   // the page's ink (--ink), laid on so thin it only darkens the paper
+  var WET = [
+    // sel: what's pointed at; host: where the water lies (default: itself);
+    // spill: how far past the words (or icon) it runs [x, y], px
+    { sel: '.top__nav > a:not(.btn)', spill: [8, 5] },
+    { sel: '.aside .link', spill: [5, 4], wob: 2.5 },   // in running text: close to the words
+    { sel: '.link', spill: [11, 8] },
+    { sel: '.essay', host: '.essay__go', spill: [10, 7] },
+    // (the index on phones and tablets; over the painting, a glass pill keeps its mint stroke)
+    { sel: '.on-table a', host: function (a) { var p = a.firstElementChild; return p && getComputedStyle(p).display === 'contents' ? a : null; }, spill: [10, 7], wob: 3 },
+    { sel: '.vclose:not(.vzoom__x)', spill: [8, 6] },
+    { sel: '.recs__nav button, .vround:not(.vplay):not(.vzoomin)', spill: [4, 4], inset: 6, drop: true, wob: 2 },
+    { sel: '.vthumb', spill: [5, 5], drop: true, wob: 3 }
+  ];
+  var nWet = 0;
+  // room round the words for the pool, its lobes and its run: never cut off by its canvas
+  function pad(w, k) { return Math.ceil(w.spill[k] + (w.spill[0] + w.spill[1]) * 1.6 + 6); }
+  function watered(el, w) {
+    if (el._water !== undefined) return el._water;
+    var host = !w.host ? el : typeof w.host === 'function' ? w.host(el) : el.querySelector(w.host);
+    el._water = host ? wetter(el, host, 'water', WATER, seedOf(nWet++, 17), 0,
+      { water: true, padX: pad(w, 0), padY: pad(w, 1), spill: w.spill, inset: w.inset, drop: w.drop, wob: w.wob, dur: 0.32 }) : null;
+    return el._water;
+  }
+  // the innermost thing the event is on that takes water, set up if it's new
+  function wetTarget(t) {
+    var best = null, bw = null;
+    if (!t || !t.closest) return null;
+    WET.forEach(function (w) {
+      var el = t.closest(w.sel);
+      if (el && (!best || (best !== el && best.contains(el)))) { best = el; bw = w; }
+    });
+    if (!best || best._water !== undefined) return null;
+    return watered(best, bw);
+  }
+  // (only the first time: after that its own listeners take over)
+  document.addEventListener('pointerover', function (e) { var c = e.pointerType === 'mouse' && wetTarget(e.target); if (c) c.at(e); });
+  document.addEventListener('pointerdown', function (e) { var c = e.pointerType !== 'mouse' && wetTarget(e.target); if (c) c.at(e); }, true);
+  document.addEventListener('focusin', function (e) { var c = wetTarget(e.target); if (c && e.target.matches(':focus-visible')) c.key(); });
   if (form) form.addEventListener('change', function () { run(); });
 
   /* The first screen's quotes: one at a time, each for a few seconds, then
@@ -927,8 +1004,8 @@
     Array.prototype.forEach.call(sheetB, function (el, k) { setImage(el, '--edge-b', bots[(k + 1) % 3], null); });
   });
   if (narrow.addEventListener) narrow.addEventListener('change', later);
-  // the one highlight behind key words: a quick, loose stroke of the sun's
-  // gold, laid over the lower part of the words
+  // the one highlight behind key words: a quick, loose stroke of mint,
+  // laid over the lower part of the words
   washes('.hl', function (w, h, i) {
     var bh = Math.max(8, Math.round(h * (h > 60 ? 0.42 : 0.56)));
     return P.brushStroke(w, bh, SUN, { seed: seedOf(i, 4), th: bh * 0.92, alpha: 0.46, layers: 3, bow: bh * 0.06 });
@@ -955,10 +1032,10 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll('.sec'), function (el, k) { setImage(el, '--stroke', STROKES[k % STROKES.length], 'is-stroked'); });
     var vt = document.querySelector('.viewer__t'); if (vt) setImage(vt, '--stroke', STROKES[2], null);
-    // every text link's hover (and the nav's mark under the section you're
-    // in): a quick stroke of the gold highlight, washed in under the words
+    // the nav's mark under the section you're in, and the project labels'
+    // hover on their glass pills: a quick stroke of mint, under the words
     var LINKS = [0, 1, 2, 3].map(function (k) { return P.brushStroke(220, 18, SUN, { seed: 312 + k, th: 15.5, alpha: 0.6, layers: 3, bow: 1 }); });
-    Array.prototype.forEach.call(document.querySelectorAll('.top__nav > a:not(.btn), .essay__go, .on-table a b'), function (el, k) {
+    Array.prototype.forEach.call(document.querySelectorAll('.top__nav > a:not(.btn), .on-table a b'), function (el, k) {
       setImage(el, '--linkwash', LINKS[k % LINKS.length], null);
     });
   });

@@ -2,7 +2,7 @@
    sheet; the watercolor carries into the page's structure, in the colours of
    the sunny painting: buttons are washes of vermilion, rules are fine strokes
    of diluted umber, each section opens on a stroke of amber light, and cards
-   are pale washes of the sun's gold.
+   are pale washes of mint.
 
    Type, by role:
    - titles, project names, the big numbers and each project's one-line story: Instrument Serif
@@ -123,42 +123,56 @@ a { color: inherit; }
 .btn--small { min-height: 46px; padding: 0 22px; font-size: .92rem; border-radius: 16px; }
 
 /* Text links read like the site's other text links ("Read on Medium", the
-   nav): ink, a little heavier than the words round them, no underline.
-   Every text link has the same hover (these, the nav's links, "Read on
-   Medium" and the project labels): the page's gold highlight washes in
-   under the words, left to right, like a quick stroke of the brush, and
-   the words stay ink (a painted stroke, --linkwash, from site.js; a flat
-   band until then). An arrow, if any, nudges the way it points. The nav
-   keeps the stroke under the section you're in. */
+   nav): ink, a little heavier than the words round them, no underline. An
+   arrow, if any, nudges the way it points. */
 .link { font-weight: 550; color: var(--ink); text-decoration: none; }
 .link > span[aria-hidden] { display: inline-block; transition: transform .2s var(--paper-ease); }
 .link:hover > span[aria-hidden] { transform: translateY(2px); }
-.link, .top__nav > a:not(.btn), .essay__go, .on-table a b { position: relative; isolation: isolate; }
-.link::after, .top__nav > a:not(.btn)::after, .essay__go::after, .on-table a b::after {
+.link[target="_blank"]:hover > span[aria-hidden] { transform: translate(2px, -2px); }
+
+/* The water. Only a button brings colour when pointed at (its pink flood).
+   On the paper, everything else you can point at is wetted with clear
+   water: the nav's links, the text links, "Read on Medium", the project
+   index on phones and tablets, the viewer's Close, arrows and thumbnails.
+   It runs from where the pointer came in into a loose pool of its own
+   shape round the words, spilling past them: the paper darkens a shade,
+   its grain rises and the pool's edge dries to a faint tide line; it dries
+   back when the pointer leaves (.water, painted by site.js:
+   Paint.floodHover with water). */
+.link, .top__nav > a:not(.btn), .essay__go, .on-table a, .recs__nav button { position: relative; isolation: isolate; }
+.water { position: absolute; z-index: -1; pointer-events: none; }
+.water canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .35s var(--paper-ease); }
+.is-wet > .water canvas { opacity: 1; transition: none; }
+
+/* What sits on frosted glass keeps the mint highlight instead: the project
+   labels over the painting take a quick stroke of it under the words when
+   pointed at, and the nav keeps it under the section you're in (a painted
+   stroke, --linkwash, from site.js; a flat band until then). */
+.top__nav > a:not(.btn)::after {
   content: ""; position: absolute; z-index: -1; pointer-events: none;
   left: -.2em; right: -.2em; top: calc(50% - .08em); height: .62em;
   background: var(--linkwash, linear-gradient(rgba(150, 220, 184, .62), rgba(150, 220, 184, .62))) center / 100% 100% no-repeat;
   opacity: 0; clip-path: inset(0 100% 0 0);
   transition: opacity .3s, clip-path 0s .3s;
 }
-.top__nav > a:not(.btn):hover::after, .top__nav > a.is-here::after,
-.essay:hover .essay__go::after, .essay:focus-within .essay__go::after, .on-table a:hover b::after, .on-table a:focus-visible b::after, .on-table a.is-hot b::after {
+.top__nav > a.is-here::after {
   opacity: 1; clip-path: inset(0 0 0 0);
   transition: opacity .12s, clip-path .55s var(--paper-ease);
 }
-
-/* The ghost buttons (a .link beside or after a button) stay ghosts: no
-   edge, no fill. Pointed at, mint pigment is charged in right where the
-   pointer entered and spreads, wet-in-wet, into a loose watercolor splotch
-   behind the words, then dries back when it leaves (.link__wet, painted by
-   site.js: Paint.floodHover with blot) */
-.link::after { display: none; }
-.link__wet {
-  position: absolute; left: -40px; right: -40px; top: -24px; bottom: -24px; z-index: -1; pointer-events: none;
-  opacity: 0; transition: opacity .3s var(--paper-ease);
+@media (min-width: 900px) {   /* (the labels are glass pills over the painting only on wide screens) */
+  .gl .on-table a b { position: relative; isolation: isolate; }
+  .gl .on-table a b::after {
+    content: ""; position: absolute; z-index: -1; pointer-events: none;
+    left: -.2em; right: -.2em; top: calc(50% - .08em); height: .62em;
+    background: var(--linkwash, linear-gradient(rgba(150, 220, 184, .62), rgba(150, 220, 184, .62))) center / 100% 100% no-repeat;
+    opacity: 0; clip-path: inset(0 100% 0 0);
+    transition: opacity .3s, clip-path 0s .3s;
+  }
+  .gl .on-table a:hover b::after, .gl .on-table a:focus-visible b::after, .gl .on-table a.is-hot b::after {
+    opacity: 1; clip-path: inset(0 0 0 0);
+    transition: opacity .12s, clip-path .55s var(--paper-ease);
+  }
 }
-.link__wet canvas { display: block; width: 100%; height: 100%; }
-.link.is-wet .link__wet { opacity: 1; transition: none; }
 
 /* Rules: a fine stroke of diluted ink, painted by site.js (a plain hairline until then) */
 .rule-t { border-top-color: transparent !important; background: var(--rule) no-repeat 0 0 / 100% 4px; }
@@ -180,8 +194,8 @@ main, .top { position: relative; z-index: 1; }
    position and width, so the painting and the words show through it. On
    wide screens and tablets the name moves to the top left of the page (on
    a wide screen the painting's wash flows round it; on a tablet it sits on
-   glass too). The section you're in is marked with the page's one
-   highlight, the gold stroke. */
+   glass too). The section you're in keeps a dried mark of clear water (see
+   the water, under the links). */
 .top {
   display: flex; align-items: center; justify-content: space-between; gap: 14px 28px; flex-wrap: wrap;
   padding: 22px var(--gut) 0; z-index: 6;
@@ -209,7 +223,7 @@ main, .top { position: relative; z-index: 1; }
 }
 .top__menu { display: none; }
 .top__nav > a:not(.btn) { font: 500 .95rem/1 var(--sans); text-decoration: none; padding: 8px 0; color: var(--muted); transition: color .2s; }
-.top__nav > a:not(.btn):hover, .top__nav > a.is-here { color: var(--ink); }
+.top__nav > a:not(.btn):hover, .top__nav > a:not(.btn):focus-visible, .top__nav > a.is-here { color: var(--ink); }
 
 /* ---------- hero ---------- */
 .hero { position: relative; padding: clamp(28px, 6vh, 72px) var(--gut) 40px; }
@@ -259,14 +273,21 @@ main, .top { position: relative; z-index: 1; }
 .hero__recs.is-turning li > span { margin-top: 8px; }
 /* which quote of how many, with a step back and on either side */
 .recs__nav { display: flex; align-items: center; gap: 2px; margin: 0 0 30px -8px; font: 500 .78rem/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .04em; }
-.recs__nav button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; transition: background-color .2s var(--paper-ease); }
-.recs__nav button:hover { background: rgba(70, 82, 128, .08); }
-.recs__nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.recs__nav button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; transition: color .2s; }
+.recs__nav button:hover, .recs__nav button:focus-visible { color: var(--ink); }
 .recs__nav svg { width: 14px; height: 14px; }
-.recs__nav span { min-width: 3.2em; text-align: center; }
+.recs__nav > span { min-width: 3.2em; text-align: center; }
+/* phones: the arrows are full tap targets (44px), the row pulled in close
+   to the quote above and the buttons below */
+@media (max-width: 599px) {
+  .hero__recs.is-turning { margin-bottom: 0; }
+  .recs__nav { gap: 0; margin: -6px 0 4px -15px; }
+  .recs__nav button { width: 44px; height: 44px; }
+  .recs__nav > span { margin: 0 -5px; }
+}
 .on-table { margin-top: 28px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
 .on-table a { text-decoration: none; }
-.on-table a > span { display: contents; }
+.on-table a > span:not(.water) { display: contents; }
 /* a project's name in the titles' serif (never a heavy weight), its years as a small label */
 .on-table a b { font: 400 1.2rem/1.1 var(--serif); letter-spacing: -.003em; }
 .on-table a i { font: 400 .7rem/1 var(--mono); font-style: normal; color: var(--muted); letter-spacing: .04em; margin-left: 2px; }
@@ -419,8 +440,8 @@ main, .top { position: relative; z-index: 1; }
 .essay h3 a::after { content: ""; position: absolute; inset: 0; }   /* the whole entry is the link */
 .essay p { margin: 0 0 10px; color: var(--ink-2); max-width: 34em; }
 .essay__go { font-weight: 550; color: var(--ink) !important; margin: 0 !important; font-size: .95rem; width: fit-content; pointer-events: none; }
-.essay__go span { display: inline-block; transition: transform .2s var(--paper-ease); }
-.essay:hover .essay__go span { transform: translate(2px, -2px); }
+.essay__go span:not(.water) { display: inline-block; transition: transform .2s var(--paper-ease); }
+.essay:hover .essay__go span:not(.water) { transform: translate(2px, -2px); }
 .essay h3 a:focus-visible { outline: none; }
 .essay h3 a:focus-visible::after { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: 6px; }
 .aside { margin-top: 22px; color: var(--ink-2); }
@@ -485,7 +506,7 @@ main, .top { position: relative; z-index: 1; }
   .gl .sec { padding-top: 0; }
   .gl .sec::before { display: none; }
   .gl .sec__head { --gt: calc(var(--win) - var(--dk) + 9px); padding-top: 0; }
-  .gl .sec__head .label { padding-top: 16px; }
+  .gl .sec__head > .slot + * { padding-top: 16px; }   /* (the first words clear the painting's edge, label or heading) */
   /* (the list's top rule is drawn over its sheet) */
   .gl .essays { --gt: -2px; }
   .gl .essays::after { content: ""; position: absolute; left: 0; right: 0; top: -1px; height: 1px; background: var(--line); pointer-events: none; }
@@ -530,9 +551,15 @@ main, .top { position: relative; z-index: 1; }
 @media (min-width: 600px) and (max-width: 899px) {
   /* the first screen's window fits the screen with the words under it, the
      painting filling it (its still is shown whole until the live one is drawn) */
-  .slot.slot--hero { aspect-ratio: auto; height: clamp(300px, 100vh - 440px, 80vw); }
-  @supports (height: 1svh) { .slot.slot--hero { height: clamp(300px, 100svh - 440px, 80vw); } }
+  /* (the words and the window fill the first screen under the 68px header,
+     less the hero's top padding and a 24px margin, so the buttons show; the
+     window takes whatever height is left over) */
+  .hero__text { display: flex; flex-direction: column; min-height: calc(100vh - 92px - clamp(28px, 6vh, 72px)); }
+  @supports (height: 1svh) { .hero__text { min-height: calc(100svh - 92px - clamp(28px, 6vh, 72px)); } }
+  .slot.slot--hero { aspect-ratio: auto; flex: 1 0 160px; height: auto; max-height: 80vw; }
   .slot__poster { object-fit: contain; }
+  /* (the quotes run the full width of the column, so they take fewer lines) */
+  .hero__recs.is-turning { max-width: none; }
   .top__nav { width: auto; }
   .top.is-stuck .top__name { opacity: 1; pointer-events: auto; }
   .top.is-stuck .top__name b { font-size: 1.45rem; }
@@ -601,8 +628,7 @@ main, .top { position: relative; z-index: 1; }
    it in a loose ink line; beside it (under it on phones and tablets) runs
    the index of every image, each a small print with its caption. The one
    showing is opened out: its number brushed under with vermilion, its
-   caption in the body's sans at full reading size. Pointed at, an entry's
-   number takes a stroke of the gold highlight, as text links do. */
+   caption in the body's sans at full reading size. */
 button.link { background: none; border: 0; padding: 0; font: inherit; font-weight: 550; cursor: pointer; text-align: left; }
 .piece__shots { display: flex; align-items: baseline; gap: 6px; width: fit-content; margin: 16px 0 0; }
 .piece__shots:hover > span[aria-hidden] { transform: translateX(3px); }
@@ -642,7 +668,7 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
 .vcue.is-on .vcue__label { pointer-events: auto; }
 .vcue.is-inside .vcue__label { top: auto; bottom: 16px; }
 .vcue__label > span { position: relative; }
-.vcue__label > span::after {   /* the gold highlight brushes in under the words */
+.vcue__label > span::after {   /* the mint highlight brushes in under the words */
   content: ""; position: absolute; z-index: -1; left: -.25em; right: -.25em; top: calc(50% - .1em); height: .7em; pointer-events: none;
   background: var(--v-cue, rgba(150, 220, 184, .62)) center / 100% 100% no-repeat;
   opacity: 0; clip-path: inset(0 100% 0 0); transition: opacity .3s, clip-path 0s .3s;
@@ -746,15 +772,8 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
   position: relative; isolation: isolate; display: block; padding: 5px; border: 0; background: none; cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.vthumb::before {   /* pointed at or focused: the mint wash brushes in under it */
-  content: ""; position: absolute; inset: -2px; z-index: -1; pointer-events: none;
-  background: var(--v-thumb, rgba(150, 220, 184, .5)) no-repeat center / 100% 100%;
-  opacity: 0; transform: scale(.9); transition: opacity .16s, transform .3s var(--paper-ease);
-}
-.vthumb:hover::before, .vthumb:focus-visible::before { opacity: 1; transform: none; }
 .vthumb__img { position: relative; display: flex; gap: 2px; width: calc(var(--th) * 4 / 3); height: var(--th); }
-.vthumb__img img { flex: 1 1 0; min-width: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; border-radius: 1px; box-shadow: 0 0 0 1px rgba(30, 34, 54, .16); opacity: .86; transition: opacity .2s; background: #fff; }
-.vthumb:hover .vthumb__img img, .vthumb.is-on .vthumb__img img { opacity: 1; }
+.vthumb__img img { flex: 1 1 0; min-width: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; border-radius: 1px; box-shadow: 0 0 0 1px rgba(30, 34, 54, .16); background: #fff; }
 /* its ink edge: drawn only when it's the one showing (thin, pink) or focused (ink) */
 .vthumb__ink { opacity: 0; transition: opacity .16s; stroke-width: 1.1; }
 .vthumb.is-on { cursor: default; }
@@ -767,37 +786,38 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
 }
 .vthumb__play .ico { width: 13px; height: 13px; stroke-width: 1.8; }
 
-/* Close: words and an ink cross; pointed at, the mint brushes in under them, as on every text link */
+/* Close: words and an ink cross; pointed at, the water behind them, as on every text link */
 .vclose {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer;
   font: 550 1rem/1 var(--sans); color: var(--ink); position: relative; isolation: isolate;
 }
-.vclose span { position: relative; }
-.vclose span::after {
+/* (the zoom view's Close, on glass: the mint brushes in under its words) */
+.vzoom__x span { position: relative; }
+.vzoom__x span::after {
   content: ""; position: absolute; z-index: -1; left: -.25em; right: -.25em; top: calc(50% - .1em); height: .7em; pointer-events: none;
   background: var(--v-link, rgba(150, 220, 184, .62)) center / 100% 100% no-repeat;
   opacity: 0; clip-path: inset(0 100% 0 0); transition: opacity .3s, clip-path 0s .3s;
 }
-.vclose:hover span::after, .vclose:focus-visible span::after {
+.vzoom__x:hover span::after, .vzoom__x:focus-visible span::after {
   opacity: 1; clip-path: inset(0 0 0 0); transition: opacity .12s, clip-path .45s var(--paper-ease);
 }
-/* the arrows: rounds of the page with the loose ink line; pointed at, a round of mint washes in */
+/* the arrows: rounds of the page with the loose ink line; pointed at, a drop of water under them
+   (the rounds on glass over the picture keep a round of mint, below) */
 .vround {
   position: relative; isolation: isolate; display: inline-grid; place-items: center; flex: none;
   width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; color: var(--ink);
   -webkit-tap-highlight-color: transparent; transition: transform .2s var(--paper-ease);
 }
-.vround::before {
+.vround:hover .ink, .vround:focus-visible .ink { stroke-width: 1.7; }
+.vround:active { transform: translateY(1px) scale(.96); }
+.vround[disabled] { opacity: .3; cursor: default; }
+/* (the rounds on glass, over the picture: a round of mint washes in) */
+.vplay::before, .vzoomin::before {
   content: ""; position: absolute; inset: 2px; z-index: -1; border-radius: 50%; pointer-events: none;
   background: var(--v-gold, rgba(150, 220, 184, .75)) no-repeat center / 100% 100%;
   opacity: 0; transform: scale(.5); transition: opacity .16s, transform .3s var(--paper-ease);
 }
-.vround:hover::before, .vround:focus-visible::before { opacity: 1; transform: none; }
-.vround:hover .ink, .vround:focus-visible .ink { stroke-width: 1.7; }
-.vround:active { transform: translateY(1px) scale(.96); }
-.vround[disabled] { opacity: .3; cursor: default; }
-.vround[disabled]::before { display: none; }
-.vclose:focus-visible, .vround:focus-visible { outline: none; }
+.vplay:hover::before, .vplay:focus-visible::before, .vzoomin:hover::before, .vzoomin:focus-visible::before { opacity: 1; transform: none; }
 /* over the playing video, a round of glass to pause or play it */
 .vplay { position: absolute; right: 12px; bottom: 12px; z-index: 1; width: 44px; height: 44px; background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-rim); }
 .vplay__i { display: grid; place-items: center; }
@@ -879,7 +899,7 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
 }
 @media (prefers-reduced-motion: reduce) {
   .pick, .pick__more { transition: none !important; animation: none !important; }
-  .viewer, .viewer__print, .vround, .vround::before, .vthumb::before, .vthumb__ink, .vthumb__img img, .vsec__impact, .vsec__topic, .vcue, .vmark, .vclose span::after, .vcue__label > span::after, .need { transition: none !important; animation: none !important; }
+  .viewer, .viewer__print, .vround, .vplay::before, .vzoomin::before, .vthumb__ink, .vsec__impact, .vsec__topic, .vcue, .vmark, .vzoom__x span::after, .vcue__label > span::after, .need { transition: none !important; animation: none !important; }
   .viewer, .viewer__print.is-in { transform: none; }
   .vcue.is-hot .vmark, .vcue .vmark, .slot:hover .vmark, .print:hover .vmark { translate: none !important; }
 }
@@ -888,8 +908,8 @@ button.link { background: none; border: 0; padding: 0; font: inherit; font-weigh
 
 @media (prefers-reduced-motion: reduce) {
   .top, .top__name { transition: none !important; animation: none !important; }
-  .btn, .btn::before, .btn__wet, .link, .link > span, .pick::before, .field__box::before, .field__box::after,
-  .link::after, .top__nav > a::after, .essay__go::after, .on-table a b::after, .essay h3 a, .essay__go span, .on-table a, .top__name::before { transition: none !important; }
+  .btn, .btn::before, .btn__wet, .water canvas, .link, .link > span, .pick::before, .field__box::before, .field__box::after,
+  .top__nav > a::after, .on-table a b::after, .essay h3 a, .essay__go span:not(.water), .on-table a, .top__name::before { transition: none !important; }
   /* the bloom and the press still show, without anything moving */
   .btn::before, .btn:active::before, .link:hover > span[aria-hidden] { transform: none; }
   .gl .on-table a:hover > span, .gl .on-table a.is-hot > span, .gl .on-table a:active > span { translate: none; scale: none; rotate: none; }
