@@ -911,8 +911,11 @@
     { sel: '.aside .link', spill: [5, 4], wob: 2.5 },   // in running text: close to the words
     { sel: '.link', spill: [11, 8] },
     { sel: '.essay', host: '.essay__go', spill: [10, 7] },
-    // (the index on phones and tablets; over the painting, a glass pill keeps its mint stroke)
-    { sel: '.on-table a', host: function (a) { var p = a.firstElementChild; return p && getComputedStyle(p).display === 'contents' ? a : null; }, spill: [10, 7], wob: 3 },
+    // (the index on phones and tablets only; on wide screens the labels are
+    // glass pills over the painting, which keep their mint stroke: decided
+    // by the screen, not the label's current look, which is the plain index
+    // until the painting is ready)
+    { sel: '.on-table a', host: function (a) { return matchMedia('(min-width: 900px)').matches ? null : a; }, spill: [10, 7], wob: 3 },
     { sel: '.vclose:not(.vzoom__x)', spill: [8, 6] },
     { sel: '.recs__nav button, .vround:not(.vplay):not(.vzoomin)', spill: [4, 4], inset: 6, drop: true, wob: 2 },
     // (a print in a row that scrolls sideways, on a phone: a smaller pool, round
@@ -997,8 +1000,8 @@
   var narrow = matchMedia('(max-width: 899px)');
   var PAPER = [252, 252, 251];      // the page (--bg)
   var DK = 32;                      // the edge's strip, px (--dk)
-  var sheetT = document.querySelectorAll('.hero__more, .piece, .sec__head, .intake, .foot');
-  var sheetB = document.querySelectorAll('.on-table, .piece, .aside, .prose, #work-with-me .sec__head, .intake');
+  var sheetT = document.querySelectorAll('.hero__more, .piece, .sec__head, .intake');
+  var sheetB = document.querySelectorAll('.on-table, .piece, .aside, .prose, #work-with-me .sec__head');
   var edgeW = 0;
   jobs.push(function () {
     if (!narrow.matches) return;

@@ -159,16 +159,17 @@ a { color: inherit; }
   opacity: 1; clip-path: inset(0 0 0 0);
   transition: opacity .12s, clip-path .55s var(--paper-ease);
 }
-@media (min-width: 900px) {   /* (the labels are glass pills over the painting only on wide screens) */
-  .gl .on-table a b { position: relative; isolation: isolate; }
-  .gl .on-table a b::after {
+@media (min-width: 900px) {   /* (the labels are glass pills over the painting only on wide screens: no water there) */
+  .on-table .water { display: none; }
+  .on-table a b { position: relative; isolation: isolate; }
+  .on-table a b::after {
     content: ""; position: absolute; z-index: -1; pointer-events: none;
     left: -.2em; right: -.2em; top: calc(50% - .08em); height: .62em;
     background: var(--linkwash, linear-gradient(rgba(150, 220, 184, .62), rgba(150, 220, 184, .62))) center / 100% 100% no-repeat;
     opacity: 0; clip-path: inset(0 100% 0 0);
     transition: opacity .3s, clip-path 0s .3s;
   }
-  .gl .on-table a:hover b::after, .gl .on-table a:focus-visible b::after, .gl .on-table a.is-hot b::after {
+  .on-table a:hover b::after, .on-table a:focus-visible b::after, .on-table a.is-hot b::after {
     opacity: 1; clip-path: inset(0 0 0 0);
     transition: opacity .12s, clip-path .55s var(--paper-ease);
   }
@@ -244,10 +245,11 @@ main, .top { position: relative; z-index: 1; }
 }
 .hl.is-washed { background: var(--wash) no-repeat 0 74% / 100% 56%; }
 .hero__title .hl.is-washed { background-size: 100% 42%; background-position: 0 80%; }
-.hero__title .accent { font-style: italic; }
+.hero__title .accent { font-style: italic; margin-top: .1em; }
 .hero__cred { margin: 0 0 30px; color: var(--ink-2); font-size: .95em; letter-spacing: .01em; }
-.hero__acts, .foot__acts { display: flex; align-items: center; gap: 16px 28px; flex-wrap: wrap; }
+.hero__acts, .about__acts { display: flex; align-items: center; gap: 16px 28px; flex-wrap: wrap; }
 .about__cred { color: var(--muted); }
+.about__acts { margin-top: 32px; }
 /* The first screen in two text colours, ink and one grey (small things), plus the rose accent */
 /* a few words from each recommendation, the only place quotes show (never inside a project);
    who said it follows in grey */
@@ -447,12 +449,9 @@ main, .top { position: relative; z-index: 1; }
 .aside { margin-top: 22px; color: var(--ink-2); }
 /* a recommendation: a rose rule, the words in serif italic, who said it in mono */
 
-/* footer */
-.foot { padding: clamp(80px, 16vh, 160px) 0 50px; }
-.foot__sig { font: 400 clamp(3.6rem, 7vw, 5.8rem)/.9 var(--serif); letter-spacing: -.01em; margin: 0 0 12px; }
-.foot__line { font-size: 1.12em; margin: 0 0 26px; color: var(--ink-2); }
-.foot__small { font-size: .85rem; color: var(--muted); max-width: 40em; margin: 48px 0 0; }
-.foot__top { font-size: .85rem; margin: 10px 0 0; }
+/* footer: one quiet line of copyright, on the page's paper */
+.foot { padding: 48px 0 32px; font-size: .85rem; color: var(--muted); }
+.foot p { margin: 0; }
 
 /* ---------- with the 3D table ---------- */
 .gl .print { display: none; }
@@ -493,8 +492,8 @@ main, .top { position: relative; z-index: 1; }
   /* (the sides that meet a window end in the edge of a wash: soft and
      uneven, meeting the painting by that edge alone, with no shadow or dark
      line under it. The strips are painted by site.js; a straight edge until then.) */
-  .gl :is(.hero__more, .piece, .sec__head, .intake, .foot)::before { --st: var(--dk); --sheet-t: var(--edge-t, linear-gradient(transparent 66%, var(--bg) 66%)); }
-  .gl :is(.on-table, .piece, .aside, .prose, .intake, #work-with-me .sec__head)::before { --sb: var(--dk); --sheet-b: var(--edge-b, linear-gradient(var(--bg) 34%, transparent 34%)); }
+  .gl :is(.hero__more, .piece, .sec__head, .intake)::before { --st: var(--dk); --sheet-t: var(--edge-t, linear-gradient(transparent 66%, var(--bg) 66%)); }
+  .gl :is(.on-table, .piece, .aside, .prose, #work-with-me .sec__head)::before { --sb: var(--dk); --sheet-b: var(--edge-b, linear-gradient(var(--bg) 34%, transparent 34%)); }
   .gl .hero__more { --gt: calc(4px - var(--dk)); padding-bottom: 8px; }
   .gl .on-table { --gb: calc(var(--dk) * -1); }
   .gl .piece { padding: 0 0 34px; --gt: calc(var(--win) - var(--dk) + 9px); --gb: calc(var(--dk) * -1); }
@@ -512,7 +511,7 @@ main, .top { position: relative; z-index: 1; }
   .gl .aside { margin-top: 0; padding-top: 22px; --gb: calc(var(--dk) * -1); padding-bottom: 14px; }
   .gl .prose { --gb: calc(var(--dk) * -1); padding-bottom: 14px; }
   .gl #work-with-me .sec__head { --gb: calc(var(--dk) * -1); padding-bottom: 14px; }
-  /* the form: its card lies on a sheet of its own, between two windows */
+  /* the form: its card lies on a sheet of its own, under its window, running on to the end of the page */
   .gl .intake { margin: 30px 0; --gt: calc(-10px - var(--dk)); --gb: calc(-10px - var(--dk)); }
   .gl .intake, .gl .intake.is-washed { background: none; border-color: transparent; }
   .gl .intake::after {
@@ -520,8 +519,8 @@ main, .top { position: relative; z-index: 1; }
     border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
   }
   .gl .intake.is-washed::after { background: var(--wash) center / 100% 100% no-repeat; border-color: transparent; border-radius: 0; }
-  .gl .foot { padding-top: var(--win); --gt: calc(var(--win) - var(--dk) + 9px); }
-  .gl .foot .foot__sig { padding-top: 14px; }
+  /* (the page ends on paper: the form's sheet runs on into the footer's) */
+  .gl .foot { --gt: -8px; }
 
   /* the work at a glance: a compact index near the top that jumps to each project */
   .on-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 18px; margin-top: 0; padding-top: 18px; }
@@ -542,8 +541,7 @@ main, .top { position: relative; z-index: 1; }
   .top__nav > a:not(.btn) { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0; }
   .link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
   /* links in running text get their tap height on a line of their own */
-  .aside .link, .foot__top .link { display: flex; width: fit-content; }
-  .foot__top { margin-top: 4px; }
+  .aside .link { display: flex; width: fit-content; }
 }
 /* tablets: the header is one row, and docked it keeps the name at its left */
 @media (min-width: 600px) and (max-width: 899px) {
@@ -597,7 +595,7 @@ main, .top { position: relative; z-index: 1; }
   }
   /* the pill nudges when pointed at, inside a link that stays still, so the
      pointer at its edge never falls off it and back on again */
-  .gl .on-table a > span {
+  .gl .on-table a > span:not(.water) {
     display: inline-flex; align-items: baseline; gap: 7px;
     padding: 5px 12px 6px; border-radius: 999px;
     background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
@@ -615,7 +613,6 @@ main, .top { position: relative; z-index: 1; }
   .sec__head { padding-bottom: 20px; }
   .piece { min-height: 96vh; padding-top: 16vh; }
   .piece:first-of-type { padding-top: clamp(36px, 5vh, 56px); }
-  .foot { min-height: 90vh; }
 }
 
 /* ---------- a project's images: a gallery (version B, laid out on the page) ----------

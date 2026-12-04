@@ -84,7 +84,7 @@ function main() {
   document.documentElement.classList.add('gl');
   const Q = quality(renderer.getContext());
 
-  let cur = null, vel = null, needs = true, last = performance.now(), heroWeight = 1, endWeight = 0, hovered = null, pressed = null, hoverByFocus = false, activeView = 'hero';
+  let cur = null, vel = null, needs = true, last = performance.now(), heroWeight = 1, hovered = null, pressed = null, hoverByFocus = false, activeView = 'hero';
   let needsAll = false, freezeT = null;
   // (the loop rests when there's nothing to draw; wake() starts it again: see the end of main)
   let running = false, lastLoop = 0, kickT = 0, busy = true, ambientOn = false;
@@ -826,8 +826,7 @@ function main() {
       uClip: { value: new THREE.Vector2(0, 1) }, uKeep: { value: 0 },
       uVig: { value: new THREE.Vector4(0.5, 0.5, 0.5, 0.5) }, uRound: { value: 0 }, uZoom: { value: 0 }, uBreak: { value: 1 }, uOrg: { value: new THREE.Vector2(0, 1) }, uShp: { value: new THREE.Vector2(0, 2) },
       uCutB: { value: new THREE.Vector4(9, 9, 9, 9) },
-      uTxt: { value: [0, 1, 2, 3, 4].map(() => new THREE.Vector4(9, 9, 9, 9)) }, uGap: { value: 36 }, uHB: { value: new THREE.Vector4(0, 0, 1, 1) },
-      uFB: { value: new THREE.Vector4(0, 0, 1, 1) }, uEnd: { value: 0 },
+      uTxt: { value: [0, 1, 2, 3].map(() => new THREE.Vector4(9, 9, 9, 9)) }, uGap: { value: 36 }, uHB: { value: new THREE.Vector4(0, 0, 1, 1) },
       uRes: { value: new THREE.Vector2(1, 1) }, uDpr: { value: 1 }, uSat: { value: 1.12 },
       uPaperOff: { value: new THREE.Vector2(0, 0) }, uH: { value: 1 }, uSeed: { value: 0.37 }, uK: { value: 1 },
       tCache: { value: null }, tCacheK: { value: null }, uMote: { value: Array.from({ length: 10 }, () => new THREE.Vector4()) }
@@ -838,7 +837,7 @@ function main() {
   // frame of the gentle motion only lays those over it (postLive).
   const POST_HEAD = /* glsl */`
       precision highp float;
-      uniform sampler2D tScene; uniform sampler2D tPaper; uniform vec3 uBg; uniform vec2 uClip; uniform float uKeep; uniform vec4 uCutB; uniform vec4 uTxt[5]; uniform float uGap; uniform vec4 uHB; uniform vec4 uFB; uniform float uEnd;
+      uniform sampler2D tScene; uniform sampler2D tPaper; uniform vec3 uBg; uniform vec2 uClip; uniform float uKeep; uniform vec4 uCutB; uniform vec4 uTxt[4]; uniform float uGap; uniform vec4 uHB;
       uniform sampler2D tFA; uniform sampler2D tFB; uniform sampler2D tFC; uniform sampler2D tFD;
       uniform float uSat; uniform vec2 uRes; uniform float uDpr; uniform vec2 uPaperOff; uniform float uH; uniform float uSeed;
       uniform float uK; uniform vec4 uVig; uniform float uRound; uniform float uZoom; uniform float uBreak; uniform float uTime; uniform vec2 uOrg; uniform vec2 uShp;
@@ -893,12 +892,7 @@ function main() {
         float hN = blob(q, vec2(0.05, -0.04), vec2(1.06, 1.04), shp.y,
                         vec4(0.1, 0.08, 0.05, 0.018), vec4(-0.5, -1.0, 2.4, 2.2)) * sc;
         float hW = blob(P, uHB.xy, uHB.zw, 2.0, vec4(0.1, 0.07, 0.06, 0.018), vec4(-0.75, -1.6, 2.7, 2.2));
-        // the end of the page, on a wide screen (uFB, CSS px): the whole
-        // scene again, in a wash as big as the first screen's, running off
-        // the left and the bottom of the page, curving round under the
-        // header, and reaching in round the footer's words
-        float hF = blob(P, uFB.xy, uFB.zw, 2.0, vec4(0.09, 0.07, 0.05, 0.018), vec4(2.5, 0.7, 1.2, 0.4));
-        return mix(mix(s, mix(hN, hW, org.y), org.x), hF, uEnd);
+        return mix(s, mix(hN, hW, org.y), org.x);
       }
       // a smooth minimum: where two edges meet, they flow into each other in
       // a rounded curve instead of meeting in a corner
@@ -916,14 +910,13 @@ function main() {
         // come near it, the wash simply stops short in a soft, wandering edge.
         float wander = (fD.z - 0.5) * 30.0;
         float dCut = sdBox(P, uCutB * vec4(css, css));
-        // the first screen's words (title, buttons), the name at the
-        // top left, and the footer's words: the wash comes in close and flows
+        // the first screen's words (title, buttons) and the name at the
+        // top left: the wash comes in close and flows
         // round them in its own watercolor edge (eTxt, below). The blocks
         // merge into one smooth shape, so the edge never steps from one to
         // the next in a corner.
         float dTxt = smin(smin(sdBox(P, uTxt[0] * vec4(css, css)), sdBox(P, uTxt[1] * vec4(css, css)), 90.0), sdBox(P, uTxt[2] * vec4(css, css)), 90.0);
         dTxt = smin(dTxt, sdBox(P, uTxt[3] * vec4(css, css)), 120.0);
-        dTxt = min(dTxt, sdBox(P, uTxt[4] * vec4(css, css)));
         float cutM = smoothstep(0.0, 44.0, dCut + wander) * smoothstep(0.0, 10.0, dTxt);
         float clipM = smoothstep(0.0, 24.0, (vUv.x - uClip.x) * css.x + wander) * smoothstep(0.0, 24.0, (uClip.y - vUv.x) * css.x + wander);
 
@@ -1193,7 +1186,6 @@ function main() {
     // (a tablet's first screen: closer, so the objects are larger, spreading down into the bottom right)
     heroTab:   { t: [0.4, 0.0, 0.08], az: 0.26, el: 0.78, fov: 30, fit: [0.98, 0.84], pe: 3.2 },
     spread:    { t: [0.2, 0.0, 0.08], az: 0.06, el: 1.02, fov: 30, fit: [0.95, 0.85] },
-    wide:      { t: [0.42, 0.0, 0.08], az: -0.3, el: 0.78, fov: 32, fit: [1.25, 1.1] },
     palette:   { t: [palPos.x + 0.01, 0.03, palPos.z - 0.01], az: 0.32, el: 0.72, fov: 30, fit: [0.5, 0.36] },
     strategy:  { t: [palPos.x - 0.02, 0.02, palPos.z + 0.02], az: 0.12, el: 0.95, fov: 28, fit: [0.4, 0.27] },
     sprint:    { t: [palPos.x + 0.05, 0.03, palPos.z - 0.03], az: 0.55, el: 0.62, fov: 28, fit: [0.42, 0.3] },
@@ -1204,7 +1196,7 @@ function main() {
     sketchbook:{ t: [bookPos.x, 0.0, bookPos.z], az: bookAz, el: 1.0, fov: 30, fit: [0.56, 0.42], pe: 3.2 }
   };
   // each object's wash has an outline of its own, which shifts as the camera walks to the next
-  const SHAPES = { palette: 1.3, strategy: 1.9, sprint: 2.5, tea: 3.2, pottery: 4.1, brushes: 4.8, sketchbook: 5.6, wide: 6.4, spread: 7.1 };
+  const SHAPES = { palette: 1.3, strategy: 1.9, sprint: 2.5, tea: 3.2, pottery: 4.1, brushes: 4.8, sketchbook: 5.6, spread: 7.1 };
   // Reading a project: the camera comes down over its print, squared up to
   // it, close enough that the print fills the painting and the screenshot
   // can be read. A slight tilt keeps it a print lying on a table.
@@ -1241,7 +1233,7 @@ function main() {
   // a view, resolved for a region of the screen
   // layout: { aspect, cssW, cssH, fx, fy (where the target sits), fw, fh (share of screen it may use), vig, clip }
   // state: camera (0-8), painting's edge (9-12), clip window (13-14), reading (15), the round fade (16), how far it's zoomed in (17), the first screen's shape (18),
-  // the outline of a section's wash (19), how square it is (20), and the end of the page's shape (21)
+  // the outline of a section's wash (19) and how square it is (20)
   function resolve(name, L) {
     const v = VIEWS[L.view || name] || VIEWS.hero;
     const tanH = Math.tan(v.fov * Math.PI / 360);
@@ -1249,7 +1241,7 @@ function main() {
     const d = Math.max(v.fit[0] / (2 * tanH * L.aspect * L.fw), (v.read ? v.fit[1] : fitH) / (2 * tanH * L.fh));
     const clip = L.clip || [0, 1];
     const vig = L.vig;
-    const s = [v.t[0], v.t[1], v.t[2], d, v.az, v.el, v.fov, L.fx, L.fy, vig[0], vig[1], vig[2], vig[3], clip[0], clip[1], v.read ? 1 : 0, v.read ? 1 : 0, 0, name === 'hero' ? 1 : 0, SHAPES[name] || 0, v.pe || 2, name === 'wide' && L.end ? 1 : 0];
+    const s = [v.t[0], v.t[1], v.t[2], d, v.az, v.el, v.fov, L.fx, L.fy, vig[0], vig[1], vig[2], vig[3], clip[0], clip[1], v.read ? 1 : 0, v.read ? 1 : 0, 0, name === 'hero' ? 1 : 0, SHAPES[name] || 0, v.pe || 2];
     s[3] = zoomIn(v, L, d, s);
     return s;
   }
@@ -1387,11 +1379,10 @@ function main() {
   const dapForce = (/[?&]dap=([\d.]+)/.exec(location.search) || [])[1];
   // The light stays full while the first screen's words are read, fades only as
   // the camera leaves the whole table for the first project (hero: 1 until that
-  // walk begins), and comes back with the whole scene at the end of the page
-  // (end: how far the camera has walked to it, 0..1).
-  function dappleFor(hero, end) {
+  // walk begins).
+  function dappleFor(hero) {
     if (dapForce != null) return +dapForce;
-    return Math.max(hero, end || 0);
+    return hero;
   }
   function setDap(v) { dap.uDap.value = v; }
   const t0 = performance.now();
@@ -1411,7 +1402,6 @@ function main() {
   const blocks = Array.from(document.querySelectorAll('[data-view]'));
   const notes = Array.from(document.querySelectorAll('.on-table a[data-note]'));
   const story = document.querySelector('.story');
-  const foot = Array.from(document.querySelectorAll('.foot > *'));
   const nameEl = document.querySelector('.top__name');
   const lastBlock = document.querySelector('.intake');
   const heroBits = Array.from(document.querySelectorAll('.hero__title > span, .hero__recs li, .hero__acts > *'));
@@ -1461,15 +1451,7 @@ function main() {
     const L = tl + 0.62 * (tr - tl), R = vw * 1.2;
     const cy = Math.min(vh * 0.85, tb + 40), ry = cy + vh * 0.35;
     const hb = [(L + R) / 2, vh - cy, (R - L) / 2, ry];
-    // The end of the page: the footer's words, and the whole scene again
-    // to their left, in a wash as big as the first screen's that runs off
-    // the left and the bottom of the page, its top curving round under the
-    // header.
-    const fr = foot.map(el => el.getBoundingClientRect());
-    const footL = fr.length ? Math.min(...fr.map(q => q.left)) : vw * 0.6;
-    const fW = footL - 12;
-    const fb = [fW * 0.45, vh * 0.45, fW * 0.64, vh * 0.51];
-    geo = { heroClip: Math.min(0.6, (right + gut) / vw), split: Math.max(0.4, (pad - gut) / vw), gut, txt, hb, footL: footL / vw, fb };
+    geo = { heroClip: Math.min(0.6, (right + gut) / vw), split: Math.max(0.4, (pad - gut) / vw), gut, txt, hb };
   }
   function layoutFor(name, z) {
     if (!geo) measure();
@@ -1477,11 +1459,6 @@ function main() {
     if (name === 'hero') {
       const c = geo.heroClip, fx = (c + 1) / 2 + 0.02;
       return { aspect, cssW, cssH, fx, fy: 0.55, fw: (1 - c) * 0.9, fh: 0.8, vig: [c + (1 - c) * 0.5, 0.47, (1 - c) * 0.44, 0.42], clip: [-0.05, 1.05] };
-    }
-    // the end of the page: the whole table again, left of the footer's words
-    if (name === 'wide') {
-      const a = geo.footL;
-      return { aspect, cssW, cssH, fx: a * 0.46, fy: 0.5, fw: a * 0.84, fh: 0.84, vig: [a * 0.46, 0.5, a * 0.46, 0.46], clip: [-0.05, 1.05], end: 1 };
     }
     const v = VIEWS[name] || {};
     // a print being read sits in the middle of the painting, big enough to
@@ -1538,7 +1515,6 @@ function main() {
       if (rB) shiftY(B, RISE * Math.max(0, Math.min(vh - focal, rB.top - focal)) / vh);
     }
     heroWeight = a === 'hero' ? 1 - t : 0;
-    endWeight = a === 'wide' ? 1 : b === 'wide' ? t : 0;
     activeView = t > 0.5 ? b : a;
     const out = A.map((x, k) => x + (B[k] - x) * t);
     // from one print to the next the camera rises a little as it travels and
@@ -1551,9 +1527,21 @@ function main() {
       const va = Math.max(0, Math.min(rA.bottom, vh) - Math.max(rA.top, 0)), vb = Math.max(0, Math.min(rB.bottom, vh) - Math.max(rB.top, 0));
       const o0 = Math.min(1, Math.min(va, vb) / (WALK_OPEN * vh)), o = o0 * o0 * (3 - 2 * o0);
       if (o > 0) {
-        const top = Math.max(out[10] + out[12], 1 - Math.max(0, rA.top) / vh + 0.06), bot = Math.min(out[10] - out[12], 1 - Math.min(vh, rB.bottom) / vh - 0.06);
+        const top = Math.max(out[10] + out[12], 1 - Math.max(0, rA.top) / vh + 0.1), bot = Math.min(out[10] - out[12], 1 - Math.min(vh, rB.bottom) / vh - 0.1);
         out[10] += ((top + bot) / 2 - out[10]) * o; out[12] += ((top - bot) / 2 - out[12]) * o;
+        // (and runs well off both sides as it does, so its edges lie under the sheets
+        // only, flat across each window, never a tall oval inside one)
+        out[11] += (Math.max(out[11], WALK_WIDE) - out[11]) * o;
       }
+    }
+    // (narrow: the last window has no next one to hand over to. As it leaves
+    // off the top at the end of the page, the wash opens out over what's left
+    // of it in the same way, so its last strip never shows bare paper)
+    if (narrow && rA && !rB && rA.top < 0 && blocks.slice(i + 1).every(el => el.dataset.view === a)) {
+      const o0 = Math.min(1, -rA.top / (WALK_OPEN * vh)), o = o0 * o0 * (3 - 2 * o0);
+      const top = Math.max(out[10] + out[12], 1.1), bot = Math.min(out[10] - out[12], 1 - Math.min(vh, rA.bottom) / vh - 0.1);
+      out[10] += ((top + bot) / 2 - out[10]) * o; out[12] += ((top - bot) / 2 - out[12]) * o;
+      out[11] += (Math.max(out[11], WALK_WIDE) - out[11]) * o;
     }
     return out;
   }
@@ -1567,7 +1555,7 @@ function main() {
     if (!geo) measure();
     const m = 40;
     const st = storyFirst.getBoundingClientRect().top + parseFloat(getComputedStyle(storyFirst).paddingTop) - m;
-    // (the story's column ends with the form; below it, the footer's words keep the painting clear by themselves)
+    // (the story's column ends with the form; below it, only the copyright line, right of the painting's clip)
     const sb = lastBlock ? lastBlock.getBoundingClientRect().bottom + m : innerHeight * 9;
     // the words' blocks where they are now (screen px, y down)
     const txt = geo.txt.map(q => [q[0], q[1] - scrollY, q[2], q[3] - scrollY]);
@@ -1578,10 +1566,7 @@ function main() {
       const nb = nameEl.getBoundingClientRect();
       if (rs.length) nm = [nb.left - 6, nb.top - 6, Math.max(nb.left + 30, ...rs.map(q => q.right)) + 8, Math.max(...rs.map(q => q.bottom)) + 8];
     }
-    // the footer's words
-    const fr = foot.map(el => el.getBoundingClientRect()).filter(q => q.width > 0);
-    const ft = fr.length ? [Math.min(...fr.map(q => q.left)) - 14, Math.min(...fr.map(q => q.top)) - 14, innerWidth + 40, Math.max(...fr.map(q => q.bottom)) + 14] : null;
-    return { txt, bx: geo.split + 0.01, bt: st, bb: sb, nm, ft };
+    return { txt, bx: geo.split + 0.01, bt: st, bb: sb, nm };
   }
   function setCuts() {
     const c = cuts(), vw = innerWidth, vh = innerHeight;
@@ -1590,10 +1575,9 @@ function main() {
       const q = c.txt[k];
       if (k < 3) { if (q) v.set(-1, 1 - q[3] / vh, q[2] / vw, 1 - q[1] / vh); else v.set(9, 9, 9, 9); }
     });
-    // (the name runs on to the page's left and top edges, the footer's words to its right edge)
+    // (the name runs on to the page's left and top edges)
     const U = post.uniforms.uTxt.value;
     if (c.nm) U[3].set(-1, 1 - c.nm[3] / vh, c.nm[2] / vw, 2); else U[3].set(9, 9, 9, 9);
-    if (c.ft) U[4].set(c.ft[0] / vw, 1 - c.ft[3] / vh, 2, 1 - c.ft[1] / vh); else U[4].set(9, 9, 9, 9);
     post.uniforms.uCutB.value.set(c.bx, 1 - c.bb / vh, 2, 1 - c.bt / vh);
     clipPainting(c);
   }
@@ -1622,13 +1606,12 @@ function main() {
     setClip(`polygon(${pts.map(p => p[0] + 'px ' + p[1] + 'px').join(', ')})`);
   }
 
-  // The labels on the prints show on the first screen and again at the end
-  // of the page, where the whole scene comes back: each jumps to its project.
+  // The labels on the prints show on the first screen: each jumps to its project.
   const NOTE_UP = new THREE.Vector3(0, 1, 0);
   const NOTE_AT = { mindpals: 'above', earlier: 'right' };
   function placeNotes() {
     const vw = innerWidth, vh = innerHeight;
-    const wt = Math.max(heroWeight, endWeight);
+    const wt = heroWeight;
     const show = wt > 0.35;
     const c = show ? cuts() : null;
     // (every label's size is read before anything is written, so the page is
@@ -1649,10 +1632,10 @@ function main() {
       const x = at === 'right' ? ax - lw : ax, y = at === 'above' ? ay - lh - 6 : ay + 6;   // the label's top left
       const tf = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       if (a._t !== tf) { a._t = tf; a.style.transform = tf; }
-      // a caption never sits over words: those coming up from below, the
-      // footer's, or the name's; nor off the screen
+      // a caption never sits over words: those coming up from below, or the
+      // name's; nor off the screen
       const over = (q) => q && x < q[2] + 12 && x + lw > q[0] - 12 && y < q[3] + 12 && y + lh > q[1] - 12;
-      const on = show && !(y > c.bt - 30 && y < c.bb + 6 && x + lw > c.bx * vw) && !over(c.ft) && !over(c.nm) && y > 6 && y + lh < vh - 8 && x > 8;
+      const on = show && !(y > c.bt - 30 && y < c.bb + 6 && x + lw > c.bx * vw) && !over(c.nm) && y > 6 && y + lh < vh - 8 && x > 8;
       const op = String(on ? Math.min(1, (wt - 0.35) * 3) : 0), pe = on ? 'auto' : 'none';
       if (a._o !== op) { a._o = op; a.style.opacity = op; }
       if (a._p !== pe) { a._p = pe; a.style.pointerEvents = pe; a.tabIndex = on ? 0 : -1; }
@@ -1667,7 +1650,7 @@ function main() {
   function placeCue() {
     const V = window.Viewer; if (!V || !V.cue) return;
     const key = activeView, v = VIEWS[key] || {};
-    if (mode !== 'wide' || !v.read || !V.has(key) || V.isOpen() || Math.max(heroWeight, endWeight) >= 0.5 || cur[15] < 0.6) { V.cue(null); return; }
+    if (mode !== 'wide' || !v.read || !V.has(key) || V.isOpen() || heroWeight >= 0.5 || cur[15] < 0.6) { V.cue(null); return; }
     const p = prints[key], vw = innerWidth, vh = innerHeight;
     const W = p.phone ? p.cw : p.w, H = p.phone ? p.ch : p.h;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
@@ -1701,10 +1684,10 @@ function main() {
       }
       for (let i = 0; i < cur.length; i++) if (Math.abs(goal[i] - cur[i]) > 1e-4 || Math.abs(vel[i]) > 1e-4) moving = true;
     }
-    if (hovered && Math.max(heroWeight, endWeight) < 0.5 && !hoverByFocus) hovered = null;
+    if (hovered && heroWeight < 0.5 && !hoverByFocus) hovered = null;
     if (settlePrints(dt, VIEWS[activeView] && VIEWS[activeView].read ? activeView : '')) moving = true;
     // the light keeps moving while it's on the table
-    const dv = dappleFor(heroWeight, endWeight);
+    const dv = dappleFor(heroWeight);
     if (Math.abs(dv - dap.uDap.value) > 1e-3) moving = true;
     setDap(dv);
     const alive = !reduce && dv > 0.002;
@@ -1742,32 +1725,22 @@ function main() {
         post.uniforms.uOrg.value.y = 1;
         post.uniforms.uGap.value = 36;
         post.uniforms.uHB.value.fromArray(geo.hb);
-        post.uniforms.uFB.value.fromArray(geo.fb);
-        // (never on the first screen)
-        post.uniforms.uEnd.value = Math.min(1 - Math.min(1, Math.max(0, cur[18] || 0)), Math.max(0, cur[21] || 0));
       } else {
         // narrow: the words sit on frosted glass over the painting, so it needs no cut-outs;
         // a phone gets a finer brush, and the first screen's wash runs off its right edge only
         post.uniforms.uCutB.value.set(9, 9, 9, 9); post.uniforms.uTxt.value.forEach(v => v.set(9, 9, 9, 9));
-        // (a tablet's first screen: the wash keeps clear of the title's lines, wherever they've
-        // scrolled to; as the title scrolls away the cut-outs draw back off the left edge, so
-        // the wash closes in again where they were)
-        if (ngeo && ngeo.tab && ngeo.tl.length) {
-          const tEnd = Math.max(1, ngeo.tl[ngeo.tl.length - 1][3]), u = Math.min(1, Math.max(0, scrollY / tEnd)), k = 1 - u * u * (3 - 2 * u);
-          ngeo.tl.forEach((q, j) => post.uniforms.uTxt.value[j].set(-1, 1 - (q[3] - scrollY) / h, -1 + (q[2] / w + 1) * k, 1 - (q[1] - scrollY) / h));
-        }
-        // (the first screen's quotes and buttons scroll up over the table faster
-        // than it rises, so once you scroll the wash keeps clear of them too,
-        // drawn in from off the left edge, so the first screen at rest is as it was)
-        if (ngeo && ngeo.hq) {
-          const q = ngeo.hq, u = Math.min(1, Math.max(0, scrollY / 60)), k = u * u * (3 - 2 * u);
-          post.uniforms.uTxt.value[3].set(-1, 1 - (q[3] - scrollY) / h, -1 + (q[2] / w + 1) * k, 1 - (q[1] - scrollY) / h);
+        // (a tablet's first screen: the wash keeps clear of the title's lines as they lie at
+        // rest. The cut-outs are part of the painting: they rise with the table as drawn,
+        // never placed from the scroll, so their edges can't lag the page; the title,
+        // scrolling faster, only moves away from them)
+        if (ngeo && ngeo.tab && ngeo.tl.length && heroWeight > 0) {
+          const up = (narrowLayout('hero').fy - cur[8]) * h;
+          ngeo.tl.forEach((q, j) => post.uniforms.uTxt.value[j].set(-1, 1 - (q[3] - up) / h, q[2] / w, 1 - (q[1] - up) / h));
         }
         // (and comes in close under them, so the scene starts right under the title)
         post.uniforms.uGap.value = ngeo && ngeo.tab ? -10 : 36;
         post.uniforms.uK.value = Math.min(1, Math.max(0.55, w / 720));
         post.uniforms.uOrg.value.y = 0;
-        post.uniforms.uEnd.value = 0;
       }
       // (a frame of the gentle motion alone redraws only what moves: postLive)
       draw(cur, w, h, dpr, visible(cur), !moving && !needs);
@@ -1783,7 +1756,7 @@ function main() {
   // own edge: the 3D scene is only drawn there.
   function visible(s) {
     // (the first screen's wash on a wide screen runs off the page: all of it)
-    if (mode === 'wide' && ((s[18] || 0) > 0.001 || (s[21] || 0) > 0.001)) return [Math.max(0, s[13]), 0, 1, 1];
+    if (mode === 'wide' && (s[18] || 0) > 0.001) return [Math.max(0, s[13]), 0, 1, 1];
     const k = 1.3 + 0.12 * s[16] + 0.6 * (s[18] || 0), ex = s[11] * k, ey = s[12] * k;
     return [Math.max(s[13], s[9] - ex), Math.max(0, s[10] - ey), Math.min(s[14], s[9] + ex), Math.min(1, s[10] + ey)];
   }
@@ -1821,15 +1794,12 @@ function main() {
     const tab = innerWidth >= 600;
     const tl = tab ? titleLines.map(el => { const r = inkRect(el); return [r[0] - 6, r[1] - 6 + scrollY, r[2] + 6, r[3] + 6 + scrollY]; }) : [];
     const win = Math.min(0.9, Math.max(0.3, (wh || vh * 0.62) / vh));
-    // (the quotes and buttons under the first screen's window, in page px)
-    const qb = heroGroups[1].concat(heroGroups[2]).map(inkRect);
-    const hq = qb.length ? [Math.min(...qb.map(q => q[0])) - 6, Math.min(...qb.map(q => q[1])) - 6 + scrollY, Math.max(...qb.map(q => q[2])) + 6, Math.max(...qb.map(q => q[3])) + 6 + scrollY] : null;
-    ngeo = { top, h, win, tab, tl, hq, vh, vw: innerWidth };
+    ngeo = { top, h, win, tab, tl, vh, vw: innerWidth };
   }
   // As the first screen scrolls up, the table rises with its window, but
   // slower than the page (RISE of the scroll, easing in from rest), so a frame
   // the painting runs behind the page reads as depth, not a stutter. In px.
-  const RISE = 0.7, RISE_IN = 60, WALK_OPEN = 0.12;
+  const RISE = 0.9, RISE_IN = 60, WALK_OPEN = 0.12, WALK_WIDE = 1.4;
   const riseAt = (s) => s <= 0 ? 0 : RISE * (s - RISE_IN * (1 - Math.exp(-s / RISE_IN)));
   // (a view moved down the screen by d, a share of its height: the camera's lens and the wash's edge together)
   function shiftY(s, d) { s[8] += d; s[10] -= d; }
@@ -1943,9 +1913,7 @@ function main() {
     return m;
   });
   function hit(e) {
-    if (mode !== 'wide' || Math.max(heroWeight, endWeight) < 0.5) return null;
-    // (at the end of the page, only over the painting, never over the footer's words)
-    if (heroWeight < 0.5 && e.clientX > geo.footL * innerWidth - 12) return null;
+    if (mode !== 'wide' || heroWeight < 0.5) return null;
     ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, cam);
     const h = ray.intersectObjects(pads, false)[0];
@@ -1965,7 +1933,7 @@ function main() {
   // screenshot in the painting opens the project's images full screen (site.js)
   let zoomCur = false;
   function readHit(e) {
-    if (mode !== 'wide' || !window.Viewer || window.Viewer.isOpen() || Math.max(heroWeight, endWeight) >= 0.5) return null;
+    if (mode !== 'wide' || !window.Viewer || window.Viewer.isOpen() || heroWeight >= 0.5) return null;
     const key = activeView;
     if (!(VIEWS[key] || {}).read || !window.Viewer.has(key)) return null;
     if (!geo) measure();
